@@ -38,10 +38,9 @@ export interface SuggestionSlot {
 }
 
 /**
- * The slot for row `index`. Warmup rows take last session's warmups in order. A working
- * or empty row still offers the next of last session's warmups while no working set has
- * been logged yet and fewer warmups than last time are in; after that it takes its
- * working number.
+ * Reserve history slots for pending warmups as well as logged ones. Otherwise a ghost
+ * suggesting warmup 1 also consumes working slot 1, and every later suggestion jumps
+ * back one slot when that ghost is accepted and classified as a warmup.
  */
 export function suggestionSlot(
   kinds: readonly ("warmup" | "working")[],
@@ -52,15 +51,13 @@ export function suggestionSlot(
   let warm = 0;
   let work = 0;
   let workingLogged = false;
-  for (let i = 0; i < index; i++) {
-    if (kinds[i] === "warmup") warm++;
-    else {
-      work++;
-      if (done[i]) workingLogged = true;
-    }
+  for (let i = 0; i <= index; i++) {
+    const isWarmup =
+      kinds[i] === "warmup" || (!done[i] && !workingLogged && work === 0 && warm < lastWarmups);
+    const slot = isWarmup ? { warmup: true, n: ++warm } : { warmup: false, n: ++work };
+    if (i === index) return slot;
+    if (!isWarmup && done[i]) workingLogged = true;
   }
-  if (kinds[index] === "warmup") return { warmup: true, n: warm + 1 };
-  if (!workingLogged && work === 0 && warm < lastWarmups) return { warmup: true, n: warm + 1 };
   return { warmup: false, n: work + 1 };
 }
 
