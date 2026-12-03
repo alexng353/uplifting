@@ -70,6 +70,8 @@ export default function GymManagerModal({
       await onAddGym(newGymName.trim(), capturedLocation?.latitude, capturedLocation?.longitude);
       setNewGymName("");
       setCapturedLocation(null);
+    } catch {
+      Alert.alert("Unable to add gym", "Please try again.");
     } finally {
       setIsAdding(false);
     }
