@@ -39,6 +39,18 @@ docs/       Reference material (e.g. the Superpowers skill set)
 scripts/    Repo-level scripts (changelog gen, version bump)
 ```
 
+## Mobile checks
+
+```bash
+bun run test:mobile
+bunx tsc --noEmit -p apps/mobile/tsconfig.json
+bun run lint
+bun run fmt:check
+```
+
+The mobile runner isolates test files because Bun's native module mocks otherwise
+leak between suites.
+
 ## Releasing
 
 ```bash

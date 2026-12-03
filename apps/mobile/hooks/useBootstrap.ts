@@ -1,3 +1,5 @@
+import { AppState } from "react-native";
+import { getCurrentWorkout } from "../services/storage";
 import { useEffect, useState } from "react";
 import { applyBootstrapData, fetchBootstrapData } from "../services/bootstrap";
 import { detectAndSetNearbyGym } from "../services/geolocation";
@@ -42,6 +44,12 @@ export function useBootstrap() {
       return;
     }
     let cancelled = false;
+    const detectGym = () => {
+      if (!getCurrentWorkout()) detectAndSetNearbyGym().catch(() => {});
+    };
+    const appState = AppState.addEventListener("change", (next) => {
+      if (next === "active") detectGym();
+    });
     setState({ isBootstrapped: false, isLoading: true, error: null, forAuth: true });
 
     async function bootstrap() {
@@ -60,9 +68,11 @@ export function useBootstrap() {
         });
 
         // Auto-detect nearby gym (fire-and-forget)
-        detectAndSetNearbyGym().catch(() => {});
+        detectGym();
       } catch (err) {
         if (cancelled) return;
+        // Saved gyms still work when bootstrap cannot reach the server.
+        detectGym();
 
         setState({
           isBootstrapped: false,
@@ -77,6 +87,7 @@ export function useBootstrap() {
 
     return () => {
       cancelled = true;
+      appState.remove();
     };
   }, [isAuthenticated]);
 

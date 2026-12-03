@@ -1,3 +1,4 @@
+import type { Coordinates } from "../lib/nearby-gym";
 import { useCallback, useEffect, useState } from "react";
 import {
   addGym as addGymStorage,
@@ -18,7 +19,7 @@ import {
 export function useGyms() {
   const { isAuthenticated } = useAuth();
   const [gyms, setGyms] = useState<StoredGym[]>(() => getGyms());
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading] = useState(false);
 
   const { data: serverGyms } = useServerGyms(isAuthenticated);
   const createServerGym = useCreateServerGym();
@@ -80,13 +81,13 @@ export function useGyms() {
   );
 
   const updateGym = useCallback(
-    async (id: string, name: string): Promise<void> => {
-      updateGymStorage(id, name);
-      setGyms((prev) => prev.map((g) => (g.id === id ? { ...g, name } : g)));
+    async (id: string, name: string, location?: Coordinates): Promise<void> => {
+      updateGymStorage(id, name, location);
+      setGyms((prev) => prev.map((g) => (g.id === id ? { ...g, name, ...location } : g)));
 
       if (isAuthenticated) {
         try {
-          await updateServerGym.mutateAsync({ gymId: id, name });
+          await updateServerGym.mutateAsync({ gymId: id, name, ...location });
         } catch {
           // Keep local version if server fails
         }

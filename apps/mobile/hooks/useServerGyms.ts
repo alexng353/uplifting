@@ -28,8 +28,16 @@ export function useUpdateServerGym() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ gymId, name }: { gymId: string; name: string }) => {
-      return unwrap(await api.api.v1.gyms({ gymId }).put({ name }));
+    mutationFn: async ({
+      gymId,
+      ...body
+    }: {
+      gymId: string;
+      name: string;
+      latitude?: number;
+      longitude?: number;
+    }) => {
+      return unwrap(await api.api.v1.gyms({ gymId }).put(body));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["gyms"] });

@@ -1,3 +1,4 @@
+import type { Coordinates } from "../lib/nearby-gym";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import { z } from "zod";
@@ -442,6 +443,8 @@ export function setPendingWorkout(workout: StoredWorkout | null): void {
 
 export function clearAllData(): void {
   storage.clearAll();
+  gymSelectionSession = { manual: false, local: false };
+  for (const listener of currentGymListeners) listener();
 }
 
 // Helper to generate unique IDs
@@ -479,11 +482,11 @@ export function addGym(
   return newGym;
 }
 
-export function updateGym(id: string, name: string): void {
+export function updateGym(id: string, name: string, location?: Coordinates): void {
   const gyms = getGyms();
   const index = gyms.findIndex((g) => g.id === id);
   if (index !== -1) {
-    gyms[index].name = name;
+    gyms[index] = { ...gyms[index], name, ...location };
     setGyms(gyms);
   }
 }
@@ -502,16 +505,38 @@ export function deleteGym(id: string): void {
 
 // --- Current gym operations ---
 
+// A manual choice lasts until the app process restarts or the account signs out.
+let gymSelectionSession = { manual: false, local: false };
+const currentGymListeners = new Set<() => void>();
+export function getGymSelectionSession() {
+  return gymSelectionSession;
+}
+export function subscribeCurrentGym(listener: () => void): () => void {
+  currentGymListeners.add(listener);
+  return () => {
+    currentGymListeners.delete(listener);
+  };
+}
+
 export function getCurrentGymId(): string | null {
   return storage.getString(STORAGE_KEYS.CURRENT_GYM) ?? null;
 }
 
-export function setCurrentGymId(gymId: string | null): void {
+export function setCurrentGymId(
+  gymId: string | null,
+  source: "manual" | "automatic" | "server" | "storage" = "storage",
+): void {
+  if (source === "server" && gymSelectionSession.local) return;
+  if (source === "automatic" && gymSelectionSession.manual) return;
+  if (source === "manual") gymSelectionSession.manual = true;
+  if (source === "manual" || source === "automatic") gymSelectionSession.local = true;
+  if (gymId === getCurrentGymId()) return;
   if (gymId === null) {
     deleteKey(STORAGE_KEYS.CURRENT_GYM);
   } else {
     storage.set(STORAGE_KEYS.CURRENT_GYM, gymId);
   }
+  for (const listener of currentGymListeners) listener();
 }
 
 // --- Gym profile mapping operations ---

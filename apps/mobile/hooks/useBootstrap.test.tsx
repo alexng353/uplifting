@@ -7,8 +7,31 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let signedIn = false;
 let finishBootstrap: () => void = () => {};
 let fetches = 0;
+let detections = 0;
+let activeWorkout = false;
+let onAppState: (state: string) => void = () => {};
+mock.module("react-native", () => ({
+  AppState: {
+    addEventListener: (_event: string, listener: typeof onAppState) => {
+      onAppState = listener;
+      return {
+        remove: () => {
+          onAppState = () => {};
+        },
+      };
+    },
+  },
+}));
+mock.module("../services/storage", () => ({
+  getCurrentWorkout: () => (activeWorkout ? { id: "active" } : null),
+}));
 mock.module("./useAuth", () => ({ useAuth: () => ({ isAuthenticated: signedIn }) }));
-mock.module("../services/geolocation", () => ({ detectAndSetNearbyGym: async () => null }));
+mock.module("../services/geolocation", () => ({
+  detectAndSetNearbyGym: async () => {
+    detections++;
+    return null;
+  },
+}));
 mock.module("../services/bootstrap", () => ({
   fetchBootstrapData: () => {
     fetches++;
@@ -35,6 +58,8 @@ afterEach(async () => {
   drawn.length = 0;
   signedIn = false;
   fetches = 0;
+  detections = 0;
+  activeWorkout = false;
 });
 
 test("signing in never draws the app before bootstrap finishes", async () => {
@@ -73,4 +98,20 @@ test("signing in again after a sign-out shows the spinner, not the old session's
   await act(() => renderer.update(<Gate />));
   expect(fetches).toBe(2);
   expect(drawn.every((d) => d === "spinner")).toBe(true);
+});
+
+test("returning to the app detects a gym, but an active workout keeps its gym", async () => {
+  signedIn = true;
+  await act(() => {
+    renderer = create(<Gate />);
+  });
+  await act(async () => {
+    finishBootstrap();
+  });
+  expect(detections).toBe(1);
+  await act(() => onAppState("active"));
+  expect(detections).toBe(2);
+  activeWorkout = true;
+  await act(() => onAppState("active"));
+  expect(detections).toBe(2);
 });

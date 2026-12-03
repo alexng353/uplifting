@@ -1,13 +1,7 @@
 import * as Location from "expo-location";
 import type { Fix } from "../lib/gym-checkins";
-import { getGyms, setCurrentGymId } from "./storage";
-
-export const GYM_PROXIMITY_THRESHOLD_METERS = 300;
-
-interface Coordinates {
-  latitude: number;
-  longitude: number;
-}
+import { getGyms, getCurrentGymId, getGymSelectionSession, setCurrentGymId } from "./storage";
+import { selectNearbyGym, type Coordinates } from "../lib/nearby-gym";
 
 /**
  * Get current position only if permission is already granted.
@@ -93,44 +87,17 @@ const FIX_TIMEOUT_MS = 15_000;
 /** Short, so a fix from the drive over or the walk out can't stand in for the tap. */
 const LAST_KNOWN_MAX_AGE_MS = 30_000;
 
-export function haversineDistance(a: Coordinates, b: Coordinates): number {
-  const R = 6371000; // Earth radius in meters
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(b.latitude - a.latitude);
-  const dLon = toRad(b.longitude - a.longitude);
-  const sinDLat = Math.sin(dLat / 2);
-  const sinDLon = Math.sin(dLon / 2);
-  const h =
-    sinDLat * sinDLat +
-    Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * sinDLon * sinDLon;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
+let detectionRequest = 0;
 
 export async function detectAndSetNearbyGym() {
+  const request = ++detectionRequest;
+  const session = getGymSelectionSession();
+  if (session.manual) return null;
   const position = await getCurrentPosition();
-  if (!position) return null;
-
-  const gyms = getGyms();
-  let nearestGym: { id: string; distance: number } | null = null;
-
-  for (const gym of gyms) {
-    if (gym.latitude == null || gym.longitude == null) continue;
-    const distance = haversineDistance(position, {
-      latitude: gym.latitude,
-      longitude: gym.longitude,
-    });
-    if (
-      distance <= GYM_PROXIMITY_THRESHOLD_METERS &&
-      (!nearestGym || distance < nearestGym.distance)
-    ) {
-      nearestGym = { id: gym.id, distance };
-    }
-  }
-
-  if (nearestGym) {
-    setCurrentGymId(nearestGym.id);
-    return nearestGym.id;
-  }
-
-  return null;
+  if (!position || session !== getGymSelectionSession() || request !== detectionRequest)
+    return null;
+  const currentId = getCurrentGymId();
+  const gymId = selectNearbyGym(getGyms(), position, currentId, session.manual);
+  if (gymId !== null) setCurrentGymId(gymId, "automatic");
+  return gymId;
 }

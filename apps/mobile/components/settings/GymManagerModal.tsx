@@ -1,4 +1,5 @@
-import { useState } from "react";
+import type { Coordinates } from "../../lib/nearby-gym";
+import { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -26,7 +27,7 @@ interface GymManagerModalProps {
     latitude?: number | null,
     longitude?: number | null,
   ) => Promise<StoredGym>;
-  onUpdateGym: (id: string, name: string) => Promise<void>;
+  onUpdateGym: (id: string, name: string, location?: Coordinates) => Promise<void>;
   onDeleteGym: (id: string) => Promise<void>;
 }
 
@@ -42,6 +43,9 @@ export default function GymManagerModal({
   const [newGymName, setNewGymName] = useState("");
   const [editingGymId, setEditingGymId] = useState<string | null>(null);
   const [editingGymName, setEditingGymName] = useState("");
+  const [editingLocation, setEditingLocation] = useState<Coordinates>();
+  const [capturingEditLocation, setCapturingEditLocation] = useState(false);
+  const editVersion = useRef(0);
   const [isAdding, setIsAdding] = useState(false);
   const [capturedLocation, setCapturedLocation] = useState<{
     latitude: number;
@@ -72,18 +76,36 @@ export default function GymManagerModal({
   };
 
   const handleStartEdit = (gym: StoredGym) => {
+    editVersion.current++;
+    setEditingLocation(undefined);
+    setCapturingEditLocation(false);
     setEditingGymId(gym.id);
     setEditingGymName(gym.name);
   };
 
   const handleSaveEdit = async () => {
-    if (!editingGymId || !editingGymName.trim()) return;
-    await onUpdateGym(editingGymId, editingGymName.trim());
+    if (!editingGymId || !editingGymName.trim() || capturingEditLocation) return;
+    await onUpdateGym(editingGymId, editingGymName.trim(), editingLocation);
+    editVersion.current++;
     setEditingGymId(null);
     setEditingGymName("");
   };
 
+  const handleCaptureEditLocation = async () => {
+    const version = editVersion.current;
+    setCapturingEditLocation(true);
+    try {
+      const location = await requestAndGetPosition();
+      if (version !== editVersion.current) return;
+      if (location) setEditingLocation(location);
+      else Alert.alert("Location unavailable", "Check location permission and try again.");
+    } finally {
+      if (version === editVersion.current) setCapturingEditLocation(false);
+    }
+  };
+
   const handleCancelEdit = () => {
+    editVersion.current++;
     setEditingGymId(null);
     setEditingGymName("");
   };
@@ -201,23 +223,47 @@ export default function GymManagerModal({
             renderItem={({ item: gym }) => (
               <View className="flex-row items-center border-b border-zinc-100 dark:border-zinc-800 px-4 py-3">
                 {editingGymId === gym.id ? (
-                  <View className="flex-1 flex-row items-center gap-2">
-                    <TextInput
-                      className="flex-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-3 dark:text-zinc-100"
-                      style={singleLineInput}
-                      placeholderTextColor={colors.placeholder}
-                      value={editingGymName}
-                      onChangeText={setEditingGymName}
-                      onSubmitEditing={handleSaveEdit}
-                      autoFocus
-                      returnKeyType="done"
-                    />
-                    <Pressable onPress={handleSaveEdit} className="active:opacity-60">
-                      <Ionicons name="checkmark-circle" size={28} color={colors.successIcon} />
+                  <View className="flex-1 gap-2">
+                    <View className="flex-row items-center gap-2">
+                      <TextInput
+                        className="flex-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-3 dark:text-zinc-100"
+                        style={singleLineInput}
+                        placeholderTextColor={colors.placeholder}
+                        value={editingGymName}
+                        onChangeText={setEditingGymName}
+                        onSubmitEditing={handleSaveEdit}
+                        autoFocus
+                        returnKeyType="done"
+                      />
+                      <Pressable
+                        onPress={handleSaveEdit}
+                        disabled={capturingEditLocation}
+                        className="active:opacity-60"
+                      >
+                        <Ionicons name="checkmark-circle" size={28} color={colors.successIcon} />
+                      </Pressable>
+                      <Pressable onPress={handleCancelEdit} className="active:opacity-60">
+                        <Ionicons name="close-circle" size={28} color={colors.mutedIcon} />
+                      </Pressable>
+                    </View>
+                    <Pressable
+                      onPress={handleCaptureEditLocation}
+                      disabled={capturingEditLocation}
+                      className="flex-row items-center gap-2 py-2 active:opacity-60"
+                    >
+                      {capturingEditLocation && (
+                        <ActivityIndicator size="small" color={colors.accentIcon} />
+                      )}
+                      <Text className="text-sm text-ember-700 dark:text-ember-500">
+                        Use current location
+                      </Text>
                     </Pressable>
-                    <Pressable onPress={handleCancelEdit} className="active:opacity-60">
-                      <Ionicons name="close-circle" size={28} color={colors.mutedIcon} />
-                    </Pressable>
+                    {editingLocation && (
+                      <Text className="text-xs text-zinc-500">
+                        {editingLocation.latitude.toFixed(4)},{" "}
+                        {editingLocation.longitude.toFixed(4)}
+                      </Text>
+                    )}
                   </View>
                 ) : (
                   <>
