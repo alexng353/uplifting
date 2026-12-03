@@ -6,6 +6,10 @@ import type { SetSuggestion } from "../../lib/previous-sets";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+mock.module("@react-native-async-storage/async-storage", () => ({
+  default: { setItem: async () => {}, removeItem: async () => {} },
+}));
+mock.module("expo-crypto", () => ({ randomUUID: () => crypto.randomUUID() }));
 mock.module("react-native", () => ({
   View: "View",
   Text: "Text",

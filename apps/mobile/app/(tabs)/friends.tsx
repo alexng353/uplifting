@@ -1,5 +1,13 @@
 import { useCallback, useState } from "react";
-import { View, Text, FlatList, Pressable, RefreshControl, ActivityIndicator } from "react-native";
+import {
+  View,
+  Text,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ActivityIndicator,
+  Modal,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -9,7 +17,10 @@ import { usePendingFriendRequests } from "../../hooks/usePendingFriendRequests";
 import { useSettings } from "../../hooks/useSettings";
 import { useThemeColors } from "../../hooks/useThemeColors";
 
-import FeedCard from "../../components/friends/FeedCard";
+import WorkoutDetailsSharing from "../../components/friends/WorkoutDetailsSharing";
+import FriendWorkoutDetails from "../../components/friends/FriendWorkoutDetails";
+
+import FeedCard, { type FeedItem } from "../../components/friends/FeedCard";
 import FriendSearch from "../../components/friends/FriendSearch";
 import FriendsList from "../../components/friends/FriendsList";
 import PendingRequests from "../../components/friends/PendingRequests";
@@ -24,6 +35,7 @@ const TABS: { key: TabType; label: string; icon: keyof typeof Ionicons.glyphMap 
 
 export default function FriendsScreen() {
   const [activeTab, setActiveTab] = useState<TabType>("feed");
+  const [selectedWorkout, setSelectedWorkout] = useState<string | null>(null);
   const [showSearch, setShowSearch] = useState(false);
 
   const {
@@ -64,12 +76,21 @@ export default function FriendsScreen() {
     }
   }, [activeTab, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
+  const renderFeedCard = useCallback(
+    ({ item }: { item: FeedItem }) => (
+      <FeedCard item={item} unit={unit} onPress={setSelectedWorkout} />
+    ),
+    [unit],
+  );
+
   return (
     <SafeAreaView className="flex-1 bg-white dark:bg-zinc-900" edges={["top"]}>
       {/* Header */}
       <View className="px-4 pb-2 pt-4">
         <Text className="text-3xl font-bold dark:text-zinc-100">Friends</Text>
       </View>
+
+      <WorkoutDetailsSharing />
 
       {/* Segmented Control */}
       <View className="mx-4 mb-3 flex-row rounded-xl bg-zinc-100 dark:bg-zinc-800 p-1">
@@ -149,7 +170,7 @@ export default function FriendsScreen() {
             <FlatList
               data={feed}
               keyExtractor={(item: any) => item.workout_id}
-              renderItem={({ item }: { item: any }) => <FeedCard item={item} unit={unit} />}
+              renderItem={renderFeedCard}
               onEndReached={handleEndReached}
               onEndReachedThreshold={0.5}
               refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
@@ -192,6 +213,26 @@ export default function FriendsScreen() {
       >
         <Ionicons name="person-add" size={24} color="#1F0E04" />
       </Pressable>
+
+      <Modal
+        visible={selectedWorkout !== null}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setSelectedWorkout(null)}
+      >
+        <SafeAreaView className="flex-1 bg-white dark:bg-zinc-900">
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setSelectedWorkout(null)}
+            className="p-4"
+          >
+            <Text className="text-base text-ember-500">Close</Text>
+          </Pressable>
+          {selectedWorkout ? (
+            <FriendWorkoutDetails key={selectedWorkout} workoutId={selectedWorkout} />
+          ) : null}
+        </SafeAreaView>
+      </Modal>
 
       {/* Friend Search Modal */}
       <FriendSearch visible={showSearch} onClose={() => setShowSearch(false)} />

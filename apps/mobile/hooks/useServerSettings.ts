@@ -17,7 +17,7 @@ export function useUpdateSettings() {
 
   return useMutation({
     mutationFn: async (settings: Partial<StoredSettings>) => {
-      const { error } = await api.api.v1.users.settings.put({
+      const { data, error } = await api.api.v1.users.settings.put({
         display_unit: settings.displayUnit ?? undefined,
         max_workout_duration_minutes: settings.maxWorkoutDurationMinutes ?? undefined,
         default_rest_timer_seconds: settings.defaultRestTimerSeconds ?? undefined,
@@ -25,6 +25,7 @@ export function useUpdateSettings() {
         share_gym_location: settings.shareGymLocation ?? undefined,
         share_online_status: settings.shareOnlineStatus ?? undefined,
         share_workout_status: settings.shareWorkoutStatus ?? undefined,
+        share_workout_details: settings.shareWorkoutDetails,
         share_workout_history: settings.shareWorkoutHistory ?? undefined,
         current_gym_id: settings.currentGymId ?? undefined,
         color_scheme: settings.colorScheme ?? undefined,
@@ -32,8 +33,10 @@ export function useUpdateSettings() {
       if (error) {
         throw new Error("Failed to update settings");
       }
+      return data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      queryClient.setQueryData(["settings"], data);
       queryClient.invalidateQueries({ queryKey: ["settings"] });
     },
   });

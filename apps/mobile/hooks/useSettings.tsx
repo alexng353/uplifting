@@ -49,6 +49,8 @@ export function useSettings() {
           serverSettings.shareWorkoutStatus ??
           prev.shareWorkoutStatus ??
           DEFAULT_SETTINGS.shareWorkoutStatus,
+        shareWorkoutDetails:
+          serverSettings.shareWorkoutDetails ?? DEFAULT_SETTINGS.shareWorkoutDetails,
         shareWorkoutHistory:
           serverSettings.shareWorkoutHistory ??
           prev.shareWorkoutHistory ??
@@ -77,7 +79,10 @@ export function useSettings() {
       saveSettings(newSettings);
 
       if (isAuthenticated) {
-        updateSettingsMutation.mutate(newSettings);
+        updateSettingsMutation.mutate({
+          ...newSettings,
+          shareWorkoutDetails: updates.shareWorkoutDetails,
+        });
       }
     },
     [settings, isAuthenticated, updateSettingsMutation],

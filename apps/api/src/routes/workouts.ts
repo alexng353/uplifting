@@ -372,6 +372,15 @@ export const workoutRoutes = new Elysia({ prefix: "/workouts" })
                 weight: String(s.weight),
                 weightUnit: s.weight_unit,
                 side: s.side,
+                layout:
+                  s.layout !== undefined
+                    ? s.layout
+                    : prev &&
+                        Number(prev.reps) === s.reps &&
+                        Number(prev.weight) === s.weight &&
+                        prev.side === s.side
+                      ? prev.layout
+                      : null,
                 bodyweight: s.bodyweight ? String(s.bodyweight) : undefined,
                 ...timedValues(s),
                 ...kept,
@@ -453,6 +462,7 @@ export const workoutRoutes = new Elysia({ prefix: "/workouts" })
                   weight_unit: t.String(),
                   created_at: t.Optional(t.String()),
                   side: t.Optional(t.String()),
+                  layout: t.Optional(t.Nullable(t.Literal("combined"))),
                   bodyweight: t.Optional(t.Number()),
                   duration_seconds: t.Optional(t.Integer({ minimum: 1, maximum: 86400 })),
                   speed: t.Optional(t.Number({ minimum: 0, maximum: 9999.99 })),
