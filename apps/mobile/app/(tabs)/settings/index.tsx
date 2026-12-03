@@ -1,3 +1,4 @@
+import WorkoutDetailsSharing from "../../../components/friends/WorkoutDetailsSharing";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { useCallback, useState } from "react";
 import {
@@ -577,6 +578,7 @@ export default function SettingsScreen() {
               onValueChange={(v) => updateSettings({ shareWorkoutHistory: v })}
             />
           </SettingsRow>
+          <WorkoutDetailsSharing />
         </View>
 
         {/* Gym Locations */}

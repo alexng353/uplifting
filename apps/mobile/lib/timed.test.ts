@@ -8,6 +8,8 @@ import {
   parseDuration,
   speedUnitFor,
   timedUpdate,
+  timedToServer,
+  timedFromServer,
 } from "./timed";
 
 describe("timed sets", () => {
@@ -53,4 +55,11 @@ describe("timed sets", () => {
     expect(liftLabel(25, 0, "lbs")).toBe("25 reps");
     expect(liftLabel(6, 135, "lbs")).toBe("6×135 lbs");
   });
+});
+
+test("combined layout survives upload and reading, while split is explicit on upload", () => {
+  const base = { id: "s", weightUnit: "kg", createdAt: "2026-12-03", side: "R" as const };
+  expect(timedToServer({ ...base, layout: "combined" })).toMatchObject({ layout: "combined" });
+  expect(timedToServer(base)).toMatchObject({ layout: null });
+  expect(timedFromServer({ layout: "combined" })).toMatchObject({ layout: "combined" });
 });

@@ -204,8 +204,9 @@ export const friendRoutes = new Elysia({ prefix: "/friends" })
             EXTRACT(EPOCH FROM (COALESCE(w.end_time, NOW()) - w.start_time))::bigint / 60 as duration_minutes,
             (SELECT SUM(s.weight * s.reps) FROM user_sets s WHERE s.workout_id = w.id) as total_volume,
             (SELECT COUNT(*) FILTER (WHERE s.side IS NULL OR s.side = 'R') FROM user_sets s WHERE s.workout_id = w.id) as total_sets,
-            w.gym_location
+            w.gym_location, COALESCE(us.share_workout_details, true) AND w.kind = 'workout' AS details_available
         FROM workouts w JOIN users u ON u.id = w.user_id
+        LEFT JOIN user_settings us ON us.user_id = w.user_id
         WHERE w.privacy = 'friends' AND w.end_time IS NOT NULL
           AND (EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = ${userId} AND f.friend_id = w.user_id AND f.status = 'accepted')
             OR EXISTS (SELECT 1 FROM friendships f WHERE f.friend_id = ${userId} AND f.user_id = w.user_id AND f.status = 'accepted'))
@@ -215,6 +216,7 @@ export const friendRoutes = new Elysia({ prefix: "/friends" })
 
       return rows.map((r) => ({
         workout_id: r.workout_id,
+        details_available: r.details_available as boolean,
         user_id: r.user_id,
         username: r.username,
         real_name: r.real_name,
@@ -234,6 +236,90 @@ export const friendRoutes = new Elysia({ prefix: "/friends" })
         offset: t.Optional(t.String()),
       }),
     },
+  )
+
+  // Keep authorization and data selection in one statement: no unchecked owner lookup.
+  .get(
+    "/workout-details/:workoutId",
+    async ({ userId, params, set }) => {
+      const rows = await sql`
+      SELECT w.id, w.name, s.id AS set_id, s.exercise_id, s.profile_id, e.name AS exercise_name,
+        s.reps, s.weight, s.weight_unit, s.side, s.layout, s.is_warmup, s.created_at,
+        s.duration_seconds, s.speed, s.speed_unit, s.incline, s.distance, s.distance_unit
+      FROM workouts w
+      LEFT JOIN user_settings us ON us.user_id = w.user_id
+      LEFT JOIN user_sets s ON s.workout_id = w.id AND s.user_id = w.user_id
+      LEFT JOIN exercises e ON e.id = s.exercise_id
+      WHERE w.id = ${params.workoutId} AND w.privacy IN ('friends', 'public')
+        AND w.end_time IS NOT NULL AND w.kind = 'workout'
+        AND COALESCE(us.share_workout_details, true)
+        AND EXISTS (
+          SELECT 1 FROM friendships f WHERE f.status = 'accepted'
+            AND ((f.user_id = ${userId} AND f.friend_id = w.user_id)
+              OR (f.friend_id = ${userId} AND f.user_id = w.user_id))
+        )
+      ORDER BY s.position, s.created_at, s.id
+    `;
+      if (!rows.length) {
+        set.status = 404;
+        return { error: "Workout details unavailable" };
+      }
+      // Explicit allowlist: personal cues, profile names, bodyweight and notes stay private.
+      const groups = new Map<
+        string,
+        {
+          id: string;
+          name: string;
+          sets: {
+            id: string;
+            reps: number;
+            weight: number;
+            weightUnit: string;
+            createdAt: string;
+            side?: "L" | "R";
+            layout?: "combined";
+            warmup: boolean;
+            durationSeconds?: number;
+            speed?: number;
+            speedUnit?: string;
+            incline?: number;
+            distance?: number;
+            distanceUnit?: string;
+          }[];
+        }
+      >();
+      for (const row of rows) {
+        if (!row.set_id) continue;
+        const key = `${row.exercise_id}:${row.profile_id ?? ""}`;
+        if (!groups.has(key)) groups.set(key, { id: key, name: row.exercise_name, sets: [] });
+        groups.get(key)!.sets.push({
+          id: row.set_id,
+          reps: Number(row.reps),
+          weight: Number(row.weight),
+          weightUnit: row.weight_unit,
+          createdAt: new Date(row.created_at).toISOString(),
+          side: row.side === "L" || row.side === "R" ? row.side : undefined,
+          layout: row.layout === "combined" ? "combined" : undefined,
+          warmup: row.is_warmup,
+          ...(row.duration_seconds != null
+            ? {
+                durationSeconds: Number(row.duration_seconds),
+                speed: row.speed == null ? undefined : Number(row.speed),
+                speedUnit: row.speed_unit ?? undefined,
+                incline: row.incline == null ? undefined : Number(row.incline),
+                distance: row.distance == null ? undefined : Number(row.distance),
+                distanceUnit: row.distance_unit ?? undefined,
+              }
+            : {}),
+        });
+      }
+      return {
+        id: rows[0].id as string,
+        name: rows[0].name as string | null,
+        exercises: [...groups.values()],
+      };
+    },
+    { params: t.Object({ workoutId: t.String({ format: "uuid" }) }) },
   )
 
   // POST /activity — update user activity (heartbeat)

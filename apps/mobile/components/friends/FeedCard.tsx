@@ -1,7 +1,8 @@
-import { View, Text } from "react-native";
+import { View, Text, Pressable } from "react-native";
 
-interface FeedItem {
+export interface FeedItem {
   workout_id: string;
+  details_available?: boolean;
   username: string;
   real_name: string;
   workout_name: string | null;
@@ -14,6 +15,7 @@ interface FeedItem {
 
 interface FeedCardProps {
   item: FeedItem;
+  onPress?: (workoutId: string) => void;
   unit: "kg" | "lbs";
 }
 
@@ -57,9 +59,14 @@ function getInitials(name?: string | null): string {
     .slice(0, 2);
 }
 
-export default function FeedCard({ item, unit }: FeedCardProps) {
+export default function FeedCard({ item, unit, onPress }: FeedCardProps) {
   return (
-    <View className="mx-4 mb-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-4">
+    <Pressable
+      accessibilityRole={item.details_available ? "button" : undefined}
+      disabled={!item.details_available}
+      onPress={item.details_available ? () => onPress?.(item.workout_id) : undefined}
+      className="mx-4 mb-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-4"
+    >
       {/* Header: avatar + name */}
       <View className="mb-3 flex-row items-center gap-3">
         <View className="h-10 w-10 items-center justify-center rounded-full bg-ember-500">
@@ -102,12 +109,16 @@ export default function FeedCard({ item, unit }: FeedCardProps) {
         )}
       </View>
 
+      <Text className="mb-2 text-sm text-zinc-500 dark:text-zinc-400">
+        {item.details_available ? "View workout details" : "Details private"}
+      </Text>
+
       {/* Gym location */}
       {item.gym_location && (
         <Text className="text-sm text-zinc-400 dark:text-zinc-500">
           {"\uD83D\uDCCD"} {item.gym_location}
         </Text>
       )}
-    </View>
+    </Pressable>
   );
 }

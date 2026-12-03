@@ -109,7 +109,7 @@ export interface StoredSet {
   weightUnit: string;
   createdAt: string;
   // On sided sets: "combined" shows this L/R pair in one row (unilateral mode). Absent
-  // means separate rows (split). Device-only; the server never sees it.
+  // means separate rows (split). Older servers omit layout.
   layout?: "combined";
   side?: "L" | "R";
   bodyweight?: number;
@@ -155,6 +155,7 @@ export interface StoredSettings {
   shareOnlineStatus: boolean;
   shareWorkoutStatus: boolean;
   shareWorkoutHistory: boolean;
+  shareWorkoutDetails: boolean;
   // Current gym
   currentGymId: string | null;
   // Workout behavior
@@ -228,6 +229,7 @@ export const DEFAULT_SETTINGS: StoredSettings = {
   shareOnlineStatus: true,
   shareWorkoutStatus: true,
   shareWorkoutHistory: true,
+  shareWorkoutDetails: true,
   currentGymId: null,
   autoAddSet: true,
   autoRemoveEmptySet: true,

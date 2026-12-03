@@ -100,7 +100,10 @@ const num = (v: unknown): number | undefined =>
 
 /** Timed fields from a server set (sync/bootstrap snake_case or drizzle camelCase). */
 export function timedFromServer(s: Record<string, any>): Partial<StoredSet> {
-  const warm = (s.is_warmup ?? s.isWarmup) === true ? { warmup: true } : {};
+  const warm: Partial<StoredSet> = {
+    ...((s.is_warmup ?? s.isWarmup) === true ? { warmup: true } : {}),
+    ...(s.layout === "combined" ? { layout: "combined" as const } : {}),
+  };
   const durationSeconds = num(s.duration_seconds ?? s.durationSeconds);
   if (durationSeconds == null) return warm;
   return {
@@ -117,7 +120,7 @@ export function timedFromServer(s: Record<string, any>): Partial<StoredSet> {
 /** Timed fields for a sync or edit request; nothing for a weight set. */
 export function timedToServer(s: StoredSet) {
   // Warmup sets are sent flagged; the server leaves them out of volume and PRs.
-  const warm = { is_warmup: s.warmup === true };
+  const warm = { is_warmup: s.warmup === true, layout: s.layout ?? null };
   if (!isTimedSet(s)) return warm;
   return {
     ...warm,

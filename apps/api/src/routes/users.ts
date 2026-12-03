@@ -114,6 +114,10 @@ export const userRoutes = new Elysia({ prefix: "/users" })
         values.shareWorkoutStatus = body.share_workout_status;
         set.shareWorkoutStatus = body.share_workout_status;
       }
+      if (body.share_workout_details !== undefined) {
+        values.shareWorkoutDetails = body.share_workout_details;
+        set.shareWorkoutDetails = body.share_workout_details;
+      }
       if (body.share_workout_history !== undefined) {
         values.shareWorkoutHistory = body.share_workout_history;
         set.shareWorkoutHistory = body.share_workout_history;
@@ -147,6 +151,7 @@ export const userRoutes = new Elysia({ prefix: "/users" })
         share_gym_location: t.Optional(t.Boolean()),
         share_online_status: t.Optional(t.Boolean()),
         share_workout_status: t.Optional(t.Boolean()),
+        share_workout_details: t.Optional(t.Boolean()),
         share_workout_history: t.Optional(t.Boolean()),
         current_gym_id: t.Optional(t.String()),
         color_scheme: t.Optional(t.String()),

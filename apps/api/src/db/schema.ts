@@ -174,6 +174,7 @@ export const userSets = pgTable("user_sets", {
   weight: decimal({ precision: 10, scale: 2 }).notNull(),
   weightUnit: varchar("weight_unit", { length: 3 }).notNull().default("kg"),
   side: varchar({ length: 1 }),
+  layout: varchar({ length: 8 }),
   bodyweight: decimal({ precision: 10, scale: 2 }),
   // Timed sets (exercises.measure = "timed") store reps 1 and weight 0, so every
   // reps/weight reader (volume, the gate feed's set count) keeps working; these
@@ -242,6 +243,7 @@ export const userSettings = pgTable("user_settings", {
   shareGymLocation: boolean("share_gym_location").notNull().default(true),
   shareOnlineStatus: boolean("share_online_status").notNull().default(true),
   shareWorkoutStatus: boolean("share_workout_status").notNull().default(true),
+  shareWorkoutDetails: boolean("share_workout_details").notNull().default(true),
   shareWorkoutHistory: boolean("share_workout_history").notNull().default(true),
   currentGymId: uuid("current_gym_id").references(() => userGyms.id, { onDelete: "set null" }),
   colorScheme: varchar("color_scheme", { length: 10 }).notNull().default("system"),
