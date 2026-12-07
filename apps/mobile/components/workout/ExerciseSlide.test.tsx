@@ -32,8 +32,11 @@ let settings: Record<string, unknown> = {};
 let mode = "editing";
 const HISTORY: SetSuggestion = { reps: 6, weight: 220, weightUnit: "kg" };
 const LEFT_HISTORY: SetSuggestion = { reps: 5, weight: 100, weightUnit: "kg" };
-let suggestionFor = (_setNumber: number, side?: "L" | "R", _warmup?: boolean): SetSuggestion =>
-  side === "L" ? LEFT_HISTORY : HISTORY;
+let suggestionFor = (
+  _setNumber: number,
+  side?: "L" | "R",
+  _opts?: { warmup?: boolean },
+): SetSuggestion => (side === "L" ? LEFT_HISTORY : HISTORY);
 let warmupCount = 0;
 let target: number | null = null;
 let previous: StoredSet[] = [];
@@ -47,8 +50,8 @@ mock.module("../../hooks/usePreviousSets", () => ({
       _profileId: string,
       setNumber: number,
       side?: "L" | "R",
-      opts: { warmup?: boolean } = {},
-    ) => suggestionFor(setNumber, side, opts.warmup),
+      opts?: { warmup?: boolean },
+    ) => suggestionFor(setNumber, side, opts),
     getWarmupCount: () => warmupCount,
     getTargetSetCount: () => target,
     getPrevious: () => previous,
@@ -617,6 +620,49 @@ describe("accept suggestion", () => {
   });
 });
 
+describe("pending warmup history", () => {
+  async function chestPress() {
+    const { getPreviousSetSuggestion, lastWarmupCount } = await import("../../lib/previous-sets");
+    previous = [
+      makeSet("old-w", { reps: 6, weight: 100 }),
+      makeSet("old-1", { reps: 8, weight: 200 }),
+      makeSet("old-2", { reps: 6, weight: 200 }),
+    ];
+    const history = { exercise_default: previous };
+    warmupCount = lastWarmupCount(history, "exercise", undefined);
+    suggestionFor = (n, side, opts) =>
+      getPreviousSetSuggestion(history, "exercise", undefined, n, side, opts);
+    target = 2;
+    await renderSets([makeSet("warm"), makeSet("work-1"), makeSet("work-2")]);
+  }
+
+  test("accepting a warmup preserves each working row's history and the completed ID", async () => {
+    await chestPress();
+    const placeholders = () => [0, 1, 2].map((i) => input(i, "reps").props.placeholder);
+    expect(placeholders()).toEqual(["6", "8", "6"]);
+    await act(() => acceptButton(0).props.onPress());
+    expect(exercise.sets.map((s) => s.id)).toEqual(["warm", "work-1", "work-2"]);
+    expect(exercise.sets[0]).toMatchObject({ id: "warm", reps: 6, weight: 100 });
+    expect(placeholders().slice(1)).toEqual(["8", "6"]);
+    await act(() => acceptButton(1).props.onPress());
+    expect(exercise.sets[1]).toMatchObject({ id: "work-1", reps: 8, weight: 200 });
+    expect(exercise.sets[2].reps).toBeUndefined();
+  });
+
+  test("the usual-last-set ring stays on the final working row across warmup completion", async () => {
+    await chestPress();
+    const targetRow = () =>
+      renderer.root
+        .findAll((n) => typeof n.type !== "string" && n.props.set?.id && n.props.isTarget === true)
+        .map((n) => n.props.set.id);
+    expect(targetRow()).toEqual(["work-2"]);
+    await act(() => acceptButton(0).props.onPress());
+    expect(targetRow()).toEqual(["work-2"]);
+    await act(() => acceptButton(1).props.onPress());
+    expect(targetRow()).toEqual(["work-2"]);
+  });
+});
+
 describe("warmup sets", () => {
   const labels = () =>
     renderer.root
@@ -650,6 +696,7 @@ describe("warmup sets", () => {
     expect(labels()).toEqual([]);
     await act(() => renderer.unmount());
     previous = [];
+    warmupCount = 0;
     await renderSets([makeSet("a", { reps: 10, weight: 45 })]);
     expect(labels()).toEqual([]);
   });
@@ -666,9 +713,9 @@ describe("warmup sets", () => {
     ];
     // Last time: one 25 warmup, so the first row suggests it (as on his phone).
     warmupCount = 1;
-    suggestionFor = (_n, _side, warmup) => ({
+    suggestionFor = (_n, _side, opts) => ({
       reps: 6,
-      weight: warmup ? 25 : 45,
+      weight: opts?.warmup ? 25 : 45,
       weightUnit: "kg",
     });
     const pair = (n: number, values: Partial<StoredSet> = {}) => [

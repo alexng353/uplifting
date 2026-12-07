@@ -608,13 +608,15 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
   );
   // Each row suggests from the matching part of last session: warmups for warmup rows,
   // working sets for the rest (lib/previous-sets suggestionSlot).
-  const suggestFor = (rowIndex: number, side?: "L" | "R") => {
-    const slot = suggestionSlot(
+  const slotFor = (rowIndex: number, side?: "L" | "R") =>
+    suggestionSlot(
       kinds,
       rowsDone,
       rowIndex,
       getWarmupCount(exercise.exerciseId, exercise.profileId, side),
     );
+  const suggestFor = (rowIndex: number, side?: "L" | "R") => {
+    const slot = slotFor(rowIndex, side);
     return getSuggestion(exercise.exerciseId, exercise.profileId, slot.n, side, {
       warmup: slot.warmup,
     });
@@ -1218,7 +1220,9 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
             const longPress = () => flipWarmup(index, warmNo == null);
 
             const rowModeNow = rowMode(row);
-            const isTarget = warmNo == null && setNumber === targetSetCount;
+            // Pending warmups reserve history slots too, before they gain a w label.
+            const slot = slotFor(index, row.kind === "bilateral" ? undefined : "R");
+            const isTarget = warmNo == null && !slot.warmup && slot.n === targetSetCount;
             const cycle = () => handleCycleMode(index);
             // Ghost: nothing logged yet. Its number fills it; only real rows cycle mode.
             const ghost = isRowEmpty(row);
