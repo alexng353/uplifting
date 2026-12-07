@@ -58,6 +58,8 @@ import { isTimedSet, speedUnitFor, timedUpdate } from "../../lib/timed";
 import { singleLineInput } from "../../lib/input-style";
 import { lightTap } from "../../lib/haptics";
 import { compareSet, type SetResult } from "../../lib/set-result";
+import { inferRepRange, type RepRange } from "../../lib/progression";
+import type { WarmupKind } from "../../lib/warmup";
 
 // Stoplight for a done set against its suggestion. The yellow stays clear of Ember.
 const RESULT_STYLE: Record<SetResult, { color: string; bg: string; label: string }> = {
@@ -354,11 +356,14 @@ function SetRow({
   onMakeReal,
   onLongPressNumber,
   warmupLabel,
+  repRange,
 }: {
   /** Long-press on the set number (warmup/working). */
   onLongPressNumber?: () => void;
   /** "w1", "w2" on warmup rows. */
   warmupLabel?: string;
+  /** His rep range for this exercise, for the arrows (lib/progression). */
+  repRange?: RepRange;
   set: StoredSet;
   setNumber: number;
   sideLabel?: "R" | "L";
@@ -492,7 +497,9 @@ function SetRow({
         }}
         // Warmups aren't measured against last time's working sets.
         result={
-          isFilled && warmupLabel == null ? compareSet(set, suggestion, set.weightUnit) : null
+          isFilled && warmupLabel == null
+            ? compareSet(set, suggestion, set.weightUnit, repRange)
+            : null
         }
       />
     </View>
@@ -565,6 +572,11 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
   }, [noteMutation, exercise.exerciseId, noteDraft]);
 
   const displayUnit = getDisplayUnit();
+  // His rep range for the arrows, read off this exercise's history (lib/progression).
+  const repRange = useMemo(
+    () => inferRepRange(historyData?.history ?? [], displayUnit),
+    [historyData, displayUnit],
+  );
   // Treadmill walks and other timed exercises log time, speed and incline.
   const timed = exercise.measure === "timed";
   const speedUnit = speedUnitFor(displayUnit);
@@ -682,6 +694,24 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
     },
     [exercise.exerciseId, addSet, addUnilateralPair],
   );
+
+  // Ticking a light first set can make it a warmup (lib/warmup), and with it the
+  // exercise lost a working set (Alex, Dec 7, preacher curl: 3 working rows became w1
+  // and 2). Each row the classifier turns from working to warmup gets an empty row back
+  // at the end. A long-press is his own call (the row carries a flag) and adds nothing.
+  const lastKinds = useRef<Map<string, WarmupKind> | null>(null);
+  useEffect(() => {
+    const keyOf = (row: RowModel) => rowSets(row)[0]?.id ?? "";
+    const before = lastKinds.current;
+    lastKinds.current = new Map(rows.map((row, i) => [keyOf(row), kinds[i]]));
+    if (!before || mode !== "live") return;
+    rows.forEach((row, i) => {
+      const automatic = rowSets(row).every((s) => s.warmup == null);
+      if (kinds[i] === "warmup" && before.get(keyOf(row)) === "working" && automatic) {
+        addRow(rowMode(row), rowSets(row)[0]?.weightUnit ?? displayUnit);
+      }
+    });
+  }, [rows, kinds, mode, addRow, displayUnit]);
 
   const handleAddSet = useCallback(() => {
     addRow(defaultMode, displayUnit);
@@ -1212,6 +1242,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
               showSideColumn,
               ghost,
               warmupLabel,
+              repRange,
               // Marking a warmup only makes sense above the first logged working set.
               onLongPressNumber:
                 warmNo != null || !rowsDone.some((d, i) => i < index && d && kinds[i] === "working")
