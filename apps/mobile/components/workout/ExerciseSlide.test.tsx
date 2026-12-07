@@ -21,14 +21,20 @@ mock.module("react-native", () => ({
   Alert: { alert: () => {} },
 }));
 mock.module("@expo/vector-icons", () => ({ Ionicons: "Ionicons" }));
+// ExerciseSlide imports services/storage (replaceSetCounts), which loads these natives.
+mock.module("@react-native-async-storage/async-storage", () => ({
+  default: { setItem: async () => {}, removeItem: async () => {}, getItem: async () => null },
+}));
+mock.module("expo-crypto", () => ({ randomUUID: () => crypto.randomUUID() }));
 mock.module("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: "ScrollView" }));
 mock.module("../../hooks/useThemeColors", () => ({ useThemeColors: () => ({}) }));
 let settings: Record<string, unknown> = {};
 let mode = "editing";
 const HISTORY: SetSuggestion = { reps: 6, weight: 220, weightUnit: "kg" };
 const LEFT_HISTORY: SetSuggestion = { reps: 5, weight: 100, weightUnit: "kg" };
-let suggestionFor = (_setNumber: number, side?: "L" | "R"): SetSuggestion =>
+let suggestionFor = (_setNumber: number, side?: "L" | "R", _warmup?: boolean): SetSuggestion =>
   side === "L" ? LEFT_HISTORY : HISTORY;
+let warmupCount = 0;
 let target: number | null = null;
 let previous: StoredSet[] = [];
 mock.module("../../hooks/useSettings", () => ({
@@ -36,9 +42,14 @@ mock.module("../../hooks/useSettings", () => ({
 }));
 mock.module("../../hooks/usePreviousSets", () => ({
   usePreviousSets: () => ({
-    getSuggestion: (_exerciseId: string, _profileId: string, setNumber: number, side?: "L" | "R") =>
-      suggestionFor(setNumber, side),
-    getWarmupCount: () => 0,
+    getSuggestion: (
+      _exerciseId: string,
+      _profileId: string,
+      setNumber: number,
+      side?: "L" | "R",
+      opts: { warmup?: boolean } = {},
+    ) => suggestionFor(setNumber, side, opts.warmup),
+    getWarmupCount: () => warmupCount,
     getTargetSetCount: () => target,
     getPrevious: () => previous,
   }),
@@ -165,6 +176,7 @@ afterEach(async () => {
   mode = "editing";
   target = null;
   previous = [];
+  warmupCount = 0;
   suggestionFor = (_setNumber, side) => (side === "L" ? LEFT_HISTORY : HISTORY);
   profiles = [];
 });
@@ -640,6 +652,54 @@ describe("warmup sets", () => {
     previous = [];
     await renderSets([makeSet("a", { reps: 10, weight: 45 })]);
     expect(labels()).toEqual([]);
+  });
+
+  // Alex, Dec 7, machine preacher curl (Uni): three working rows, 6x25 suggested for
+  // the first. Ticking it made it w1 and left only two working rows.
+  test("ticking a set that turns into a warmup keeps the working row count", async () => {
+    mode = "live";
+    settings = { autoAddSet: true, autoRemoveEmptySet: true };
+    previous = [
+      makeSet("pw", { reps: 6, weight: 25, side: "R", layout: "combined", warmup: true }),
+      makeSet("p1", { reps: 6, weight: 45, side: "R", layout: "combined" }),
+      makeSet("p2", { reps: 6, weight: 45, side: "R", layout: "combined" }),
+    ];
+    // Last time: one 25 warmup, so the first row suggests it (as on his phone).
+    warmupCount = 1;
+    suggestionFor = (_n, _side, warmup) => ({
+      reps: 6,
+      weight: warmup ? 25 : 45,
+      weightUnit: "kg",
+    });
+    const pair = (n: number, values: Partial<StoredSet> = {}) => [
+      makeSet(`R${n}`, { side: "R", layout: "combined", ...values }),
+      makeSet(`L${n}`, { side: "L", layout: "combined", ...values }),
+    ];
+    await renderSets([...pair(1, { reps: 6 }), ...pair(2), ...pair(3)], true, "Machine");
+    const rowCount = () => renderer.root.findAllByType(TextInput).length / 2;
+    expect(rowCount()).toBe(3);
+    expect(labels()).toEqual([]);
+
+    await act(() => acceptButton(0).props.onPress());
+    expect(labels()).toEqual(["w1"]);
+    expect(rowCount() - labels().length).toBe(3);
+    // The next tick is a real working set: no further rows.
+    await act(() => acceptButton(1).props.onPress());
+    expect(labels()).toEqual(["w1"]);
+    expect(rowCount() - labels().length).toBe(3);
+  });
+
+  test("long-pressing a row into a warmup is his call and adds no row", async () => {
+    mode = "live";
+    previous = [makeSet("p", { reps: 6, weight: 145 })];
+    await renderSets([makeSet("a", { reps: 6, weight: 140 }), makeSet("b")]);
+    expect(labels()).toEqual([]);
+    const number = renderer.root.findAll(
+      (n) => typeof n.type === "string" && typeof n.props.onLongPress === "function",
+    )[0];
+    await act(() => number.props.onLongPress());
+    expect(labels()).toEqual(["w1"]);
+    expect(exercise.sets).toHaveLength(2);
   });
 });
 
