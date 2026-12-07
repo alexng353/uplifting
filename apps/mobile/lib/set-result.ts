@@ -1,4 +1,7 @@
 import { convertWeight } from "./units";
+import { compareProgress, DEFAULT_REP_RANGE, type RepRange } from "./progression";
+
+export { estimatedOneRepMax } from "./progression";
 
 /** How a finished set compares with what was suggested for it. */
 export type SetResult = "above" | "same" | "below";
@@ -9,29 +12,24 @@ export interface Lift {
   weightUnit?: string | null;
 }
 
-// Within 1.5% of the suggestion's estimated 1RM counts as the same set: smaller gaps are noise.
-const SAME_TOLERANCE = 0.015;
-
-/** Epley estimated one-rep max: w * (1 + reps / 30). Bodyweight-only sets use reps. */
-export function estimatedOneRepMax(weight: number, reps: number): number {
-  return weight > 0 ? weight * (1 + reps / 30) : reps;
-}
-
 /**
- * Compares a done set with its suggestion on estimated 1RM, so 8x135 vs a suggested
- * 6x140 is not called below. Null when either side lacks reps (no suggestion, not done).
+ * Compares a done set with its suggestion (last time's set) under double progression
+ * (lib/progression compareProgress), with the exercise's rep range. Null when either
+ * side lacks reps (no suggestion, not done).
  */
-export function compareSet(done: Lift, suggested: Lift, unit: string): SetResult | null {
+export function compareSet(
+  done: Lift,
+  suggested: Lift,
+  unit: string,
+  range: RepRange = DEFAULT_REP_RANGE,
+): SetResult | null {
   if (done.reps == null || suggested.reps == null) return null;
-  const doneW = done.weight ?? 0;
-  const sugW = convertWeight(suggested.weight ?? 0, suggested.weightUnit ?? unit, unit);
-  if (done.reps === suggested.reps && Math.abs(doneW - sugW) < 1e-9) return "same";
-  const a = estimatedOneRepMax(doneW, done.reps);
-  const b = estimatedOneRepMax(sugW, suggested.reps);
-  if (b <= 0) return null;
-  const diff = (a - b) / b;
-  if (Math.abs(diff) <= SAME_TOLERANCE) return "same";
-  return diff > 0 ? "above" : "below";
+  const weight = convertWeight(suggested.weight ?? 0, suggested.weightUnit ?? unit, unit);
+  return compareProgress(
+    { reps: done.reps, weight: done.weight ?? 0 },
+    { reps: suggested.reps, weight },
+    range,
+  );
 }
 
 /** A unilateral or split row shows its worse side. */

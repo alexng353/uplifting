@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { compareSet, worseResult } from "./set-result";
 
-test("compares on estimated 1RM, not field by field", () => {
+test("less weight is up only when the extra reps beat last time's estimated 1RM", () => {
   // 8x135 (~171) vs suggested 6x140 (168) is above, though the weight is lower.
   expect(compareSet({ reps: 8, weight: 135 }, { reps: 6, weight: 140 }, "lbs")).toBe("above");
   expect(compareSet({ reps: 4, weight: 135 }, { reps: 6, weight: 145 }, "lbs")).toBe("below");
@@ -28,14 +28,15 @@ test("a two-sided row shows its worse side", () => {
   expect(worseResult([null, null])).toBeNull();
 });
 
-describe("same-set tolerance is 1.5% of estimated 1RM", () => {
+describe("weights within 1.5% are the same weight", () => {
   const vs100 = (weight: number) =>
     compareSet({ reps: 10, weight }, { reps: 10, weight: 100, weightUnit: "lbs" }, "lbs");
 
-  test("Alek: 450x6 after 440x7 is the same, not down", () => {
+  // Was "same" under the e1RM rule; double progression calls more weight in range up.
+  test("Alek: 450x6 after 440x7 is up, not down", () => {
     expect(
       compareSet({ reps: 6, weight: 450 }, { reps: 7, weight: 440, weightUnit: "lbs" }, "lbs"),
-    ).toBe("same");
+    ).toBe("above");
   });
 
   test("within 1.5% either way is the same", () => {
@@ -47,4 +48,10 @@ describe("same-set tolerance is 1.5% of estimated 1RM", () => {
     expect(vs100(98.4)).toBe("below");
     expect(vs100(101.6)).toBe("above");
   });
+});
+
+test("Alex's chest press: 6x215 after 8x210 is up, and the range is passed through", () => {
+  const last = { reps: 8, weight: 210, weightUnit: "lbs" };
+  expect(compareSet({ reps: 6, weight: 215 }, last, "lbs")).toBe("above");
+  expect(compareSet({ reps: 6, weight: 215 }, last, "lbs", { min: 8, max: 10 })).toBe("below");
 });
