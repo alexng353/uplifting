@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
-import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Modal, Pressable, Text, View } from "react-native";
+import {
+  Gesture,
+  GestureDetector,
+  GestureHandlerRootView,
+  ScrollView,
+} from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
   useAnimatedStyle,
@@ -40,6 +45,7 @@ function DraggableRow({
   onMove,
   index,
   count,
+  scrollRef,
 }: {
   exercise: StoredWorkoutExercise;
   order: SharedValue<string[]>;
@@ -50,21 +56,28 @@ function DraggableRow({
   onMove: (from: number, to: number) => void;
   index: number;
   count: number;
+  scrollRef: React.RefObject<any>;
 }) {
   const colors = useThemeColors();
   const id = exercise.exerciseId;
   const startTop = useSharedValue(0);
 
+  // One row at a time: a second finger on another handle is ignored until the first drops.
+  // The Pan blocks the list's scroll, so the row moves from the first frame.
   const pan = Gesture.Pan()
     .minDistance(0)
+    .blocksExternalGesture(scrollRef)
     .onStart(() => {
+      if (activeId.value != null) return;
       activeId.value = id;
       startTop.value = order.value.indexOf(id) * ROW_HEIGHT;
       dragTop.value = startTop.value;
       runOnJS(onPickUp)();
     })
     .onUpdate((e) => {
-      dragTop.value = startTop.value + e.translationY;
+      if (activeId.value !== id) return;
+      const last = (order.value.length - 1) * ROW_HEIGHT;
+      dragTop.value = Math.min(last, Math.max(0, startTop.value + e.translationY));
       const from = order.value.indexOf(id);
       const to = slotFor(dragTop.value, ROW_HEIGHT, order.value.length);
       if (to !== from) {
@@ -82,9 +95,11 @@ function DraggableRow({
     const active = activeId.value === id;
     const slotTop = order.value.indexOf(id) * ROW_HEIGHT;
     return {
-      top: active ? dragTop.value : withSpring(slotTop, SPRING),
       zIndex: active ? 10 : 0,
-      transform: [{ scale: withSpring(active ? 1.03 : 1, SPRING) }],
+      transform: [
+        { translateY: active ? dragTop.value : withSpring(slotTop, SPRING) },
+        { scale: withSpring(active ? 1.03 : 1, SPRING) },
+      ],
       shadowOpacity: withSpring(active ? 0.25 : 0, SPRING),
     };
   });
@@ -95,6 +110,7 @@ function DraggableRow({
       style={[
         {
           position: "absolute",
+          top: 0,
           left: 0,
           right: 0,
           height: ROW_HEIGHT - ROW_GAP,
@@ -153,6 +169,7 @@ export default function ReorderModal({ visible, onClose }: ReorderModalProps) {
   const activeId = useSharedValue<string | null>(null);
   const dragTop = useSharedValue(0);
   const [dragging, setDragging] = useState(false);
+  const scrollRef = useRef<any>(null);
 
   // The workout is the truth; follow it whenever nothing is being dragged.
   useEffect(() => {
@@ -168,9 +185,15 @@ export default function ReorderModal({ visible, onClose }: ReorderModalProps) {
     (next: string[]) => {
       setDragging(false);
       lightTap();
-      if (next.join("|") !== idsKey) reorderExercises(next);
+      // The reorder drops ids it isn't given; keep any exercise the drag didn't know about.
+      const current = ids();
+      const merged = [
+        ...next.filter((id) => current.includes(id)),
+        ...current.filter((id) => !next.includes(id)),
+      ];
+      if (merged.join("|") !== idsKey) reorderExercises(merged);
     },
-    [idsKey, reorderExercises],
+    [ids, idsKey, reorderExercises],
   );
 
   const handleMove = useCallback(
@@ -183,8 +206,12 @@ export default function ReorderModal({ visible, onClose }: ReorderModalProps) {
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      allowSwipeDismissal
-      onRequestClose={onClose}
+      // Holding a row must not pull the sheet down with it.
+      allowSwipeDismissal={!dragging}
+      // iOS still reports a refused swipe as a close request; ignore it mid-drag.
+      onRequestClose={() => {
+        if (!dragging) onClose();
+      }}
     >
       {/* A Modal is its own native root, so gestures need their own root view here. */}
       <GestureHandlerRootView style={{ flex: 1 }}>
@@ -201,7 +228,7 @@ export default function ReorderModal({ visible, onClose }: ReorderModalProps) {
           </View>
 
           {/* Exercise list */}
-          <ScrollView className="flex-1 px-4 pt-2" scrollEnabled={!dragging}>
+          <ScrollView ref={scrollRef} className="flex-1 px-4 pt-2" scrollEnabled={!dragging}>
             <View style={{ height: exercises.length * ROW_HEIGHT }}>
               {exercises.map((exercise, index) => (
                 <DraggableRow
@@ -215,6 +242,7 @@ export default function ReorderModal({ visible, onClose }: ReorderModalProps) {
                   onMove={handleMove}
                   index={index}
                   count={exercises.length}
+                  scrollRef={scrollRef}
                 />
               ))}
             </View>

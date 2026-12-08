@@ -15,6 +15,7 @@ import {
   shownSpeed,
   startTimer,
   stopTimer,
+  storedSpeedUnit,
   timedUpdate,
   timerElapsedMs,
   timerRunning,
@@ -201,7 +202,7 @@ export default function TimedSetRow({
       timedUpdate(
         patch.d === undefined ? set.durationSeconds : (patch.d ?? undefined),
         patch.s === undefined ? set.speed : (patch.s ?? undefined),
-        patch.s === undefined ? (set.speedUnit ?? speedUnit) : speedUnit,
+        patch.s === undefined ? storedSpeedUnit(set.speedUnit) : speedUnit,
         patch.i === undefined ? set.incline : (patch.i ?? undefined),
       ),
     );
@@ -209,7 +210,7 @@ export default function TimedSetRow({
     const now = Date.now();
     onChange(timerRunning(set) ? pauseTimer(set, now) : startTimer(set, now));
   };
-  const stop = () => onChange(stopTimer(set, Date.now(), speedUnit));
+  const stop = () => onChange(stopTimer(set, Date.now()));
   const key = (f: SetField) => setFieldKey(set.id, f);
   // Same rule as weight rows: the row never loses its styles, or Fabric flattens it and
   // the focused field drops the keyboard on the first keystroke.
@@ -329,7 +330,7 @@ export default function TimedSetRow({
               timedUpdate(
                 suggestion.durationSeconds,
                 suggestion.speed,
-                suggestion.speedUnit ?? speedUnit,
+                storedSpeedUnit(suggestion.speedUnit),
                 suggestion.incline,
               ),
             )

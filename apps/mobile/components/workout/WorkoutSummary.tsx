@@ -5,7 +5,7 @@ import { useThemeColors } from "../../hooks/useThemeColors";
 import { useWorkoutTitleSuggestion } from "../../hooks/useWorkoutTitleSuggestion";
 import { singleLineInput } from "../../lib/input-style";
 import { summarizeWorkout } from "../../lib/workout-summary";
-import { speedUnitSetting } from "../../lib/timed";
+import { speedUnitSetting, withTimersStopped } from "../../lib/timed";
 import { getCurrentGymId, getGyms, type StoredWorkout } from "../../services/storage";
 
 interface WorkoutSummaryProps {
@@ -52,7 +52,8 @@ export default function WorkoutSummary({
 
   // Only sets that will be saved (reps > 0); empty rows and suggestions don't count.
   const { exercises, totalSets, totalReps, totalVolume } = summarizeWorkout(
-    workout.exercises,
+    // Same as Finish: a timer still going is logged with its time so far.
+    withTimersStopped(workout.exercises, Date.now()),
     (s) => `${s.reps}x${formatWeight(s.weight ?? 0, s.weightUnit)}`,
     speedUnitSetting(settings.speedUnit),
   );

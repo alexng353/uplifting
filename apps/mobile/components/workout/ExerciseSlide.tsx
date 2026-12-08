@@ -54,7 +54,7 @@ import {
 } from "../../lib/target-sets";
 import { replaceSetCounts } from "../../services/storage";
 import TimedSetRow, { TimedHeader } from "./TimedSetRow";
-import { isTimedSet, speedUnitSetting, timedUpdate } from "../../lib/timed";
+import { isTimedSet, speedUnitSetting, storedSpeedUnit, timedUpdate } from "../../lib/timed";
 import { singleLineInput } from "../../lib/input-style";
 import { lightTap } from "../../lib/haptics";
 import { compareSet, type SetResult } from "../../lib/set-result";
@@ -754,7 +754,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
       const values = timedUpdate(
         source.durationSeconds,
         source.speed,
-        source.speedUnit ?? speedUnit,
+        storedSpeedUnit(source.speedUnit),
         source.incline,
       );
       const last = exercise.sets[exercise.sets.length - 1];
@@ -847,7 +847,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
         const above = exercise.sets.slice(0, rowIndex).reverse().find(isTimedSet);
         const from =
           s.durationSeconds != null
-            ? { ...s, speedUnit: s.speedUnit ?? speedUnit }
+            ? { ...s, speedUnit: storedSpeedUnit(s.speedUnit) }
             : above
               ? above
               : null;
@@ -855,7 +855,12 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
         handleUpdateSet(
           exercise.exerciseId,
           row.set.id,
-          timedUpdate(from.durationSeconds, from.speed, from.speedUnit ?? speedUnit, from.incline),
+          timedUpdate(
+            from.durationSeconds,
+            from.speed,
+            storedSpeedUnit(from.speedUnit),
+            from.incline,
+          ),
         );
         return true;
       }
