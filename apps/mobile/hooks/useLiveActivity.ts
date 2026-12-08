@@ -8,7 +8,14 @@ import { useSettings } from "./useSettings";
 import { supersetGroups, useWorkout } from "./useWorkout";
 import { inferDayTitle } from "../lib/day-types";
 import { speedUnitSetting } from "../lib/timed";
-import { getExercises, type StoredWorkout } from "../services/storage";
+import { warmupKinds } from "../lib/warmup-apply";
+import { targetSetCount } from "../lib/target-sets";
+import {
+  getExercises,
+  getPreviousSets,
+  getSetCounts,
+  type StoredWorkout,
+} from "../services/storage";
 
 /** "Leg day" or "Upper" from what has been logged, when no day was picked at Start. */
 function inferredTitle(workout: StoredWorkout): string | null {
@@ -28,7 +35,7 @@ export function useLiveActivity(): void {
   const { workout } = useWorkout();
   const [activeIndex, setActiveIndex] = useState(getActiveSlide);
   useEffect(() => subscribeActiveSlide(setActiveIndex), []);
-  const { getSuggestion, getTargetSetCount } = usePreviousSets();
+  const { getSuggestion, getPrevious } = usePreviousSets();
   const { getDisplayUnit, settings } = useSettings();
   const unit = getDisplayUnit();
   const speedUnit = speedUnitSetting(settings.speedUnit);
@@ -53,7 +60,10 @@ export function useLiveActivity(): void {
       return;
     }
     const state = liveStateFor(workout, activeIndex, {
-      targetSetCount: getTargetSetCount,
+      // Read fresh: this hook mounts at launch, and the exercise page rebuilds the counts
+      // from history (warmups out) after that. A count cached at launch read "Set 2/4".
+      targetSetCount: (exerciseId, profileId) =>
+        targetSetCount(getSetCounts(), getPreviousSets(), exerciseId, profileId),
       suggestion: (exerciseId, profileId, setNumber) =>
         getSuggestion(exerciseId, profileId, setNumber),
       unit,
@@ -62,7 +72,9 @@ export function useLiveActivity(): void {
       now: Date.now(),
       title: workout.dayTypeName ?? inferredTitle(workout) ?? undefined,
       supersets: supersetGroups(workout),
+      // The same warmup call the workout screen makes, so the Lock Screen counts alike.
+      rowKinds: (e) => warmupKinds(e, getPrevious(e.exerciseId, e.profileId)),
     });
     live.startOrUpdateActivity(workout.id, Date.parse(workout.startTime), state).catch(() => {});
-  }, [workout, workoutId, activeIndex, rest, unit, speedUnit, getSuggestion, getTargetSetCount]);
+  }, [workout, workoutId, activeIndex, rest, unit, speedUnit, getSuggestion, getPrevious]);
 }
