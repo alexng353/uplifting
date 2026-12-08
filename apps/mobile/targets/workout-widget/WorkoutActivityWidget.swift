@@ -17,11 +17,11 @@ private extension UpliftingWorkoutAttributes.ContentState {
     return start...end
   }
 
-  /// What the clock's label says: the set timer beats rest, rest beats the day title.
+  /// What the clock's label says: a running set timer, then rest, then a paused timer.
   func clockLabel(_ fallback: String) -> String {
     if setTimerStartedAt != nil { return "SET TIMER" }
-    if setTimerPaused != nil { return "PAUSED" }
     if rest != nil { return "REST" }
+    if setTimerPaused != nil { return "PAUSED" }
     return fallback.uppercased()
   }
 
@@ -29,7 +29,7 @@ private extension UpliftingWorkoutAttributes.ContentState {
   var showsSetTimer: Bool { setTimerStartedAt != nil || setTimerPaused != nil }
 }
 
-/// The set timer while one is up, else the rest countdown, else the workout clock.
+/// A running set timer, else the rest countdown, else a paused timer, else the workout clock.
 private struct ClockText: View {
   let state: UpliftingWorkoutAttributes.ContentState
   let workoutStart: Date
@@ -40,11 +40,11 @@ private struct ClockText: View {
       Text(timerInterval: started...Date.distantFuture, countsDown: false)
         .monospacedDigit()
         .foregroundStyle(Ember.accent)
-    } else if let paused = state.setTimerPaused {
-      Text(paused).monospacedDigit().foregroundStyle(Ember.muted)
     } else if let rest = state.rest {
       Text(timerInterval: rest, countsDown: true)
         .foregroundStyle(Ember.accent)
+    } else if let paused = state.setTimerPaused {
+      Text(paused).monospacedDigit().foregroundStyle(Ember.muted)
     } else {
       // Ticks every second without updates: 58:12, then 1:02:03 past an hour.
       Text(timerInterval: workoutStart...Date.distantFuture, countsDown: false)

@@ -37,6 +37,7 @@ import {
   trimTrailingEmptySetsMutation,
   moveWarmupsFirstMutation,
 } from "../lib/workout-mutations";
+import { withTimersStopped } from "../lib/timed";
 import {
   beginHealthForWorkout,
   discardHealthForWorkout,
@@ -472,7 +473,8 @@ export function WorkoutProvider({ children }: { children: ReactNode }) {
         name,
         gymLocation,
         endTime: new Date().toISOString(),
-        exercises: workout.exercises.map((e) => {
+        // A set timer still going counts as stopped now, so its time is kept.
+        exercises: withTimersStopped(workout.exercises, Date.now()).map((e) => {
           const sets = e.sets.filter((s) => s.reps != null && s.reps > 0);
           return {
             ...e,

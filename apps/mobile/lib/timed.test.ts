@@ -10,6 +10,7 @@ import {
   pauseTimer,
   shownSpeed,
   speedUnitSetting,
+  storedSpeedUnit,
   startTimer,
   stopTimer,
   timedFromServer,
@@ -17,6 +18,7 @@ import {
   timedUpdate,
   timerClockStart,
   timerElapsedMs,
+  withTimersStopped,
 } from "./timed";
 import type { StoredSet } from "../services/storage";
 
@@ -94,7 +96,7 @@ describe("timed sets", () => {
     expect(timerClockStart(set, t0 + 600_000)).toBeUndefined();
     set = { ...set, ...startTimer(set, t0 + 120_000) };
     expect(timerClockStart(set, t0 + 150_000)).toBe(t0 + 60_000);
-    set = { ...set, ...stopTimer(set, t0 + 150_000, "km/h") };
+    set = { ...set, ...stopTimer(set, t0 + 150_000) };
     expect(set).toMatchObject({
       durationSeconds: 90,
       speed: 3.5,
@@ -111,10 +113,27 @@ describe("timed sets", () => {
   test("stopping a timer that never ran logs nothing", () => {
     const set = blank();
     const started = { ...set, ...startTimer(set, 5000) };
-    const stopped = { ...started, ...stopTimer(started, 5200, "km/h") };
+    const stopped = { ...started, ...stopTimer(started, 5200) };
     expect(stopped.durationSeconds).toBeUndefined();
     expect(stopped.timerStartedAt).toBeUndefined();
     expect(stopped.timerAccumMs).toBeUndefined();
+  });
+
+  test("an old speed with no unit keeps reading as mph when the time is written", () => {
+    // Stop on a set whose speed predates stored units must not relabel 3.5 as km/h.
+    const old = blank({ speed: 3.5, timerAccumMs: 60_000 });
+    expect(stopTimer(old, 0)).toMatchObject({ durationSeconds: 60, speed: 3.5, speedUnit: "mph" });
+    expect(storedSpeedUnit(undefined)).toBe("mph");
+    expect(storedSpeedUnit("km/h")).toBe("km/h");
+  });
+
+  test("Finish logs a timer he forgot to stop", () => {
+    const running = blank({ speed: 3.5, speedUnit: "km/h", timerStartedAt: 1000 });
+    const typed = blank({ id: "s2", ...timedUpdate(300, 4, "km/h", undefined) });
+    const [e] = withTimersStopped([{ sets: [running, typed] }], 1000 + 125_000);
+    expect(e.sets[0]).toMatchObject({ durationSeconds: 125, reps: 1, speedUnit: "km/h" });
+    expect(e.sets[0].timerStartedAt).toBeUndefined();
+    expect(e.sets[1]).toBe(typed);
   });
 
   test("clearing the duration un-logs the set", () => {

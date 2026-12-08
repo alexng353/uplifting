@@ -50,13 +50,21 @@ export function speedUnitSetting(unit: string | null | undefined): SpeedUnit {
 
 const KM_PER_MILE = 1.609344;
 
-/** Speed in another unit; a set without a stored unit predates km/h and is mph. */
+/**
+ * The unit a stored speed is in. A set without one predates km/h and is mph. Writes that
+ * carry an existing speed forward use this, never the setting, so the value keeps its unit.
+ */
+export function storedSpeedUnit(unit: string | null | undefined): SpeedUnit {
+  return unit === "km/h" ? "km/h" : "mph";
+}
+
+/** Speed in another unit. */
 export function convertSpeed(
   speed: number,
   from: string | null | undefined,
   to: SpeedUnit,
 ): number {
-  const source = from === "km/h" ? "km/h" : "mph";
+  const source = storedSpeedUnit(from);
   if (source === to) return speed;
   return to === "km/h" ? speed * KM_PER_MILE : speed / KM_PER_MILE;
 }
@@ -147,11 +155,26 @@ export function pauseTimer(set: TimerFields, now: number): Partial<StoredSet> {
 }
 
 /** Stop writes the timed time into the set (keeping speed and incline) and clears the timer. */
-export function stopTimer(set: StoredSet, now: number, unit: SpeedUnit): Partial<StoredSet> {
+export function stopTimer(set: StoredSet, now: number): Partial<StoredSet> {
   const seconds = Math.round(timerElapsedMs(set, now) / 1000);
   const time =
-    seconds > 0 ? timedUpdate(seconds, set.speed, set.speedUnit ?? unit, set.incline) : {};
+    seconds > 0 ? timedUpdate(seconds, set.speed, storedSpeedUnit(set.speedUnit), set.incline) : {};
   return { ...time, timerStartedAt: undefined, timerAccumMs: undefined };
+}
+
+/**
+ * Every set timer stopped as if Stop was tapped now. Finish and its summary use this, so a
+ * timer he forgot to stop is logged with its time instead of dropped as an empty row.
+ */
+export function withTimersStopped<E extends { sets: StoredSet[] }>(
+  exercises: readonly E[],
+  now: number,
+): E[] {
+  return exercises.map((e) =>
+    e.sets.some(hasTimer)
+      ? { ...e, sets: e.sets.map((s) => (hasTimer(s) ? { ...s, ...stopTimer(s, now) } : s)) }
+      : e,
+  );
 }
 
 /**
