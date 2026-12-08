@@ -342,6 +342,19 @@ export function getSetCounts(): SetCountHistory {
   return getJSON<SetCountHistory>(STORAGE_KEYS.SET_COUNTS) ?? {};
 }
 
+const setCountListeners = new Set<() => void>();
+
+/** Called after the usual set counts change (the Live Activity re-reads them). */
+export function subscribeSetCounts(listener: () => void): () => void {
+  setCountListeners.add(listener);
+  return () => setCountListeners.delete(listener);
+}
+
+function saveSetCounts(counts: SetCountHistory): void {
+  setJSON(STORAGE_KEYS.SET_COUNTS, counts);
+  setCountListeners.forEach((l) => l());
+}
+
 /** Replaces one exercise's set-count history (rebuilt from the server's history). */
 export function replaceSetCounts(
   exerciseId: string,
@@ -351,7 +364,7 @@ export function replaceSetCounts(
   const current = getSetCounts();
   const key = setCountKey(exerciseId, profileId);
   if (JSON.stringify(current[key]) === JSON.stringify(counts)) return;
-  setJSON(STORAGE_KEYS.SET_COUNTS, { ...current, [key]: counts });
+  saveSetCounts({ ...current, [key]: counts });
 }
 
 export function recordExerciseSetCount(
@@ -361,7 +374,7 @@ export function recordExerciseSetCount(
 ): void {
   const current = getSetCounts();
   const next = recordSetCount(current, setCountKey(exerciseId, profileId), sets);
-  if (next !== current) setJSON(STORAGE_KEYS.SET_COUNTS, next);
+  if (next !== current) saveSetCounts(next);
 }
 
 export function getSideDefault(exerciseId: string): SideMode | undefined {

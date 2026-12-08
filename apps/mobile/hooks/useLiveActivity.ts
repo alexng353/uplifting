@@ -3,17 +3,18 @@ import { liveStateFor } from "../lib/live-activity";
 import { getActiveSlide, subscribeActiveSlide } from "../lib/active-slide";
 import { upliftingLive } from "../modules/uplifting-live";
 import { clearRest, getRest, subscribeRest } from "../services/rest-timer";
-import { usePreviousSets } from "./usePreviousSets";
+import { getPreviousSetSuggestion } from "../lib/previous-sets";
 import { useSettings } from "./useSettings";
 import { supersetGroups, useWorkout } from "./useWorkout";
 import { inferDayTitle } from "../lib/day-types";
 import { speedUnitSetting } from "../lib/timed";
-import { warmupKinds } from "../lib/warmup-apply";
+import { previousFor, warmupKinds } from "../lib/warmup-apply";
 import { targetSetCount } from "../lib/target-sets";
 import {
   getExercises,
   getPreviousSets,
   getSetCounts,
+  subscribeSetCounts,
   type StoredWorkout,
 } from "../services/storage";
 
@@ -35,7 +36,9 @@ export function useLiveActivity(): void {
   const { workout } = useWorkout();
   const [activeIndex, setActiveIndex] = useState(getActiveSlide);
   useEffect(() => subscribeActiveSlide(setActiveIndex), []);
-  const { getSuggestion, getPrevious } = usePreviousSets();
+  // Bumped when the exercise page rebuilds the usual set counts, so the "/3" follows.
+  const [countsVersion, setCountsVersion] = useState(0);
+  useEffect(() => subscribeSetCounts(() => setCountsVersion((v) => v + 1)), []);
   const { getDisplayUnit, settings } = useSettings();
   const unit = getDisplayUnit();
   const speedUnit = speedUnitSetting(settings.speedUnit);
@@ -59,13 +62,15 @@ export function useLiveActivity(): void {
       live.endActivities(null).catch(() => {});
       return;
     }
+    // Read fresh each time: this hook mounts at launch, before the exercise page rebuilds
+    // the counts from history (warmups out). A count cached at launch read "Set 2/4".
+    const previous = getPreviousSets();
+    const counts = getSetCounts();
     const state = liveStateFor(workout, activeIndex, {
-      // Read fresh: this hook mounts at launch, and the exercise page rebuilds the counts
-      // from history (warmups out) after that. A count cached at launch read "Set 2/4".
       targetSetCount: (exerciseId, profileId) =>
-        targetSetCount(getSetCounts(), getPreviousSets(), exerciseId, profileId),
+        targetSetCount(counts, previous, exerciseId, profileId),
       suggestion: (exerciseId, profileId, setNumber) =>
-        getSuggestion(exerciseId, profileId, setNumber),
+        getPreviousSetSuggestion(previous, exerciseId, profileId, setNumber),
       unit,
       speedUnit,
       rest,
@@ -73,8 +78,8 @@ export function useLiveActivity(): void {
       title: workout.dayTypeName ?? inferredTitle(workout) ?? undefined,
       supersets: supersetGroups(workout),
       // The same warmup call the workout screen makes, so the Lock Screen counts alike.
-      rowKinds: (e) => warmupKinds(e, getPrevious(e.exerciseId, e.profileId)),
+      rowKinds: (e) => warmupKinds(e, previousFor(previous, e.exerciseId, e.profileId)),
     });
     live.startOrUpdateActivity(workout.id, Date.parse(workout.startTime), state).catch(() => {});
-  }, [workout, workoutId, activeIndex, rest, unit, speedUnit, getSuggestion, getPrevious]);
+  }, [workout, workoutId, activeIndex, rest, unit, speedUnit, countsVersion]);
 }
