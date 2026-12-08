@@ -47,6 +47,7 @@ export default function FriendSearch({ visible, onClose }: FriendSearchProps) {
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      allowSwipeDismissal
       onRequestClose={handleClose}
     >
       <SafeAreaView className="flex-1 bg-white dark:bg-zinc-900" edges={["top"]}>

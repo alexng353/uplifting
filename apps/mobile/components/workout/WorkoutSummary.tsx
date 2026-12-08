@@ -5,6 +5,7 @@ import { useThemeColors } from "../../hooks/useThemeColors";
 import { useWorkoutTitleSuggestion } from "../../hooks/useWorkoutTitleSuggestion";
 import { singleLineInput } from "../../lib/input-style";
 import { summarizeWorkout } from "../../lib/workout-summary";
+import { speedUnitSetting } from "../../lib/timed";
 import { getCurrentGymId, getGyms, type StoredWorkout } from "../../services/storage";
 
 interface WorkoutSummaryProps {
@@ -20,7 +21,7 @@ export default function WorkoutSummary({
   onSave,
   onCancel,
 }: WorkoutSummaryProps) {
-  const { formatWeight, getDisplayUnit } = useSettings();
+  const { formatWeight, getDisplayUnit, settings } = useSettings();
   const colors = useThemeColors();
   const unit = getDisplayUnit();
   const suggestedTitle = useWorkoutTitleSuggestion();
@@ -53,6 +54,7 @@ export default function WorkoutSummary({
   const { exercises, totalSets, totalReps, totalVolume } = summarizeWorkout(
     workout.exercises,
     (s) => `${s.reps}x${formatWeight(s.weight ?? 0, s.weightUnit)}`,
+    speedUnitSetting(settings.speedUnit),
   );
   const duration = Math.round((Date.now() - new Date(workout.startTime).getTime()) / 60000);
 
@@ -61,6 +63,7 @@ export default function WorkoutSummary({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      allowSwipeDismissal
       onRequestClose={onCancel}
     >
       <View className="flex-1 bg-white dark:bg-zinc-900">

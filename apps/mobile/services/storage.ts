@@ -126,6 +126,10 @@ export interface StoredSet {
   incline?: number;
   distance?: number;
   distanceUnit?: string;
+  /** Set timer (lib/timed), device-only: epoch ms of the running stretch's start. */
+  timerStartedAt?: number;
+  /** Time from earlier stretches (before a pause), in ms. */
+  timerAccumMs?: number;
 }
 
 export interface RepRangeConfig {
@@ -147,6 +151,8 @@ export interface StoredSettings {
   // Device-only: Health permission belongs to this phone, so it never syncs.
   appleHealth: boolean;
   displayUnit: "kg" | "lbs" | null;
+  // Device-only: treadmill speed is shown and typed in this unit (lib/timed).
+  speedUnit: "km/h" | "mph";
   maxWorkoutDurationMinutes: number;
   defaultRestTimerSeconds: number;
   defaultPrivacy: string;
@@ -221,6 +227,7 @@ export interface TodayRestDay {
 export const DEFAULT_SETTINGS: StoredSettings = {
   appleHealth: false,
   displayUnit: null,
+  speedUnit: "km/h",
   maxWorkoutDurationMinutes: 120,
   defaultRestTimerSeconds: 90,
   defaultPrivacy: "friends",

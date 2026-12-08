@@ -9,6 +9,10 @@ export interface LiveActivityState {
   title?: string;
   /** Superset progress line, e.g. "Tibialis Raise 2/3 · Reverse Lunge 1/3". */
   superset?: string;
+  /** Running set timer: epoch ms it counts up from. */
+  setTimerStartedAt?: number;
+  /** Paused set timer's time, e.g. "12:34". */
+  setTimerPaused?: string;
 }
 
 export interface WorkoutSessionResult {

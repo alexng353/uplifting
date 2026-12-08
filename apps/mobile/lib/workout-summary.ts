@@ -1,6 +1,6 @@
 import type { StoredSet, StoredWorkoutExercise } from "../services/storage";
 import { rowSets, toRows } from "./set-rows";
-import { formatTimedSet, isTimedSet } from "./timed";
+import { formatTimedSet, isTimedSet, type SpeedUnit } from "./timed";
 
 /** A set counts once it has reps, the same rule finishWorkout uses before saving. */
 export function isLoggedSet(set: StoredSet): boolean {
@@ -30,6 +30,7 @@ export interface WorkoutSummaryStats {
 export function summarizeWorkout(
   exercises: Pick<StoredWorkoutExercise, "exerciseId" | "exerciseName" | "sets">[],
   format: (set: StoredSet) => string,
+  speedUnit: SpeedUnit = "km/h",
 ): WorkoutSummaryStats {
   let totalReps = 0;
   let totalVolume = 0;
@@ -45,7 +46,7 @@ export function summarizeWorkout(
         totalVolume += (s.reps ?? 0) * (s.weight ?? 0);
       }
       if (row.kind === "bilateral") {
-        labels.push(isTimedSet(row.set) ? formatTimedSet(row.set) : format(row.set));
+        labels.push(isTimedSet(row.set) ? formatTimedSet(row.set, speedUnit) : format(row.set));
         continue;
       }
       const right = row.right && isLoggedSet(row.right) ? row.right : undefined;

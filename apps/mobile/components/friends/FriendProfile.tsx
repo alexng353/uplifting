@@ -70,6 +70,7 @@ export default function FriendProfile({ friend, visible, onClose }: FriendProfil
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      allowSwipeDismissal
       onRequestClose={onClose}
     >
       <SafeAreaView className="flex-1 bg-white dark:bg-zinc-900" edges={["top"]}>

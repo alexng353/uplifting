@@ -440,6 +440,15 @@ export default function SettingsScreen() {
             }))}
             onChange={(v: "kg" | "lbs" | null) => updateSettings({ displayUnit: v })}
           />
+          <PickerRow
+            label="Speed Unit"
+            value={settings.speedUnit}
+            options={[
+              { label: "Kilometres per hour (km/h)", value: "km/h" },
+              { label: "Miles per hour (mph)", value: "mph" },
+            ]}
+            onChange={(v: "km/h" | "mph") => updateSettings({ speedUnit: v })}
+          />
           <RestTimeRow
             seconds={settings.defaultRestTimerSeconds}
             onChange={(v) => updateSettings({ defaultRestTimerSeconds: v })}
@@ -720,6 +729,7 @@ export default function SettingsScreen() {
         visible={showEditUsername}
         animationType="slide"
         presentationStyle="pageSheet"
+        allowSwipeDismissal
         onRequestClose={() => setShowEditUsername(false)}
       >
         <KeyboardAvoidingView
@@ -774,6 +784,7 @@ export default function SettingsScreen() {
         visible={showVerifyEmail}
         animationType="slide"
         presentationStyle="pageSheet"
+        allowSwipeDismissal
         onRequestClose={() => setShowVerifyEmail(false)}
       >
         <KeyboardAvoidingView
@@ -862,6 +873,7 @@ export default function SettingsScreen() {
         visible={showChangePassword}
         animationType="slide"
         presentationStyle="pageSheet"
+        allowSwipeDismissal
         onRequestClose={() => setShowChangePassword(false)}
       >
         <KeyboardAvoidingView

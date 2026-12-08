@@ -7,6 +7,7 @@ import { usePreviousSets } from "./usePreviousSets";
 import { useSettings } from "./useSettings";
 import { supersetGroups, useWorkout } from "./useWorkout";
 import { inferDayTitle } from "../lib/day-types";
+import { speedUnitSetting } from "../lib/timed";
 import { getExercises, type StoredWorkout } from "../services/storage";
 
 /** "Leg day" or "Upper" from what has been logged, when no day was picked at Start. */
@@ -28,8 +29,9 @@ export function useLiveActivity(): void {
   const [activeIndex, setActiveIndex] = useState(getActiveSlide);
   useEffect(() => subscribeActiveSlide(setActiveIndex), []);
   const { getSuggestion, getTargetSetCount } = usePreviousSets();
-  const { getDisplayUnit } = useSettings();
+  const { getDisplayUnit, settings } = useSettings();
   const unit = getDisplayUnit();
+  const speedUnit = speedUnitSetting(settings.speedUnit);
   const [rest, setRest] = useState(getRest);
 
   useEffect(() => subscribeRest(setRest), []);
@@ -55,11 +57,12 @@ export function useLiveActivity(): void {
       suggestion: (exerciseId, profileId, setNumber) =>
         getSuggestion(exerciseId, profileId, setNumber),
       unit,
+      speedUnit,
       rest,
       now: Date.now(),
       title: workout.dayTypeName ?? inferredTitle(workout) ?? undefined,
       supersets: supersetGroups(workout),
     });
     live.startOrUpdateActivity(workout.id, Date.parse(workout.startTime), state).catch(() => {});
-  }, [workout, workoutId, activeIndex, rest, unit, getSuggestion, getTargetSetCount]);
+  }, [workout, workoutId, activeIndex, rest, unit, speedUnit, getSuggestion, getTargetSetCount]);
 }

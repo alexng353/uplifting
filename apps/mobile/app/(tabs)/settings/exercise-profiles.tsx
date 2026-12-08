@@ -222,6 +222,7 @@ export default function ExerciseProfilesScreen() {
         visible={showRenameModal}
         animationType="slide"
         presentationStyle="pageSheet"
+        allowSwipeDismissal
         onRequestClose={() => setShowRenameModal(false)}
       >
         <KeyboardAvoidingView

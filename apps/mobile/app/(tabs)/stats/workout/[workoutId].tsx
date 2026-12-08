@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { formatTimedSet, timedFromServer } from "../../../../lib/timed";
+import { formatTimedSet, speedUnitSetting, timedFromServer } from "../../../../lib/timed";
 import { View, Text, ScrollView, Pressable, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -16,8 +16,9 @@ export default function WorkoutDetailScreen() {
   const { workoutId } = useLocalSearchParams<{ workoutId: string }>();
   const router = useRouter();
   const colors = useThemeColors();
-  const { formatWeight, getDisplayUnit } = useSettings();
+  const { formatWeight, getDisplayUnit, settings } = useSettings();
   const unit = getDisplayUnit();
+  const speedUnit = speedUnitSetting(settings.speedUnit);
 
   // Fetch workout with sets
   const {
@@ -107,7 +108,7 @@ export default function WorkoutDetailScreen() {
 
     const formatSingleSet = (s: any): string => {
       if (s.durationSeconds != null || s.duration_seconds != null)
-        return formatTimedSet(timedFromServer(s));
+        return formatTimedSet(timedFromServer(s), speedUnit);
       const w = Number.parseFloat(s.weight);
       const weightConverted = convertWeight(w, s.weight_unit ?? s.weightUnit ?? "kg", unit);
       if (!isBw) return `${s.reps}x${weightConverted}${unit}`;

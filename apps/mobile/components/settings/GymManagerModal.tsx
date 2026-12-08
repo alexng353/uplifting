@@ -108,6 +108,7 @@ export default function GymManagerModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      allowSwipeDismissal
       onRequestClose={onDismiss}
     >
       <KeyboardAvoidingView

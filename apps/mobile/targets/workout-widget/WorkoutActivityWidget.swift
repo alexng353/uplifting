@@ -16,15 +16,33 @@ private extension UpliftingWorkoutAttributes.ContentState {
     guard let start = restStartedAt, let end = restEndsAt, end > start, end > Date() else { return nil }
     return start...end
   }
+
+  /// What the clock's label says: the set timer beats rest, rest beats the day title.
+  func clockLabel(_ fallback: String) -> String {
+    if setTimerStartedAt != nil { return "SET TIMER" }
+    if setTimerPaused != nil { return "PAUSED" }
+    if rest != nil { return "REST" }
+    return fallback.uppercased()
+  }
+
+  /// A set timer is up (running or paused): the workout clock moves to the small line.
+  var showsSetTimer: Bool { setTimerStartedAt != nil || setTimerPaused != nil }
 }
 
-/// Rest countdown while resting, otherwise the workout clock.
+/// The set timer while one is up, else the rest countdown, else the workout clock.
 private struct ClockText: View {
   let state: UpliftingWorkoutAttributes.ContentState
   let workoutStart: Date
 
   var body: some View {
-    if let rest = state.rest {
+    if let started = state.setTimerStartedAt {
+      // Counts up from the start the app worked out from its timestamps; no updates needed.
+      Text(timerInterval: started...Date.distantFuture, countsDown: false)
+        .monospacedDigit()
+        .foregroundStyle(Ember.accent)
+    } else if let paused = state.setTimerPaused {
+      Text(paused).monospacedDigit().foregroundStyle(Ember.muted)
+    } else if let rest = state.rest {
       Text(timerInterval: rest, countsDown: true)
         .foregroundStyle(Ember.accent)
     } else {
@@ -61,13 +79,13 @@ private struct LockScreenView: View {
       }
       Spacer(minLength: 8)
       VStack(alignment: .trailing, spacing: 2) {
-        Text(state.rest != nil ? "REST" : (state.title ?? "Workout").uppercased())
+        Text(state.clockLabel(state.title ?? "Workout"))
           .font(.caption2.weight(.bold)).foregroundStyle(Ember.muted)
         ClockText(state: state, workoutStart: context.attributes.workoutStart)
           .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
           .multilineTextAlignment(.trailing)
           .frame(maxWidth: 120, alignment: .trailing)
-        if state.rest != nil {
+        if state.rest != nil || state.showsSetTimer {
           Text(timerInterval: context.attributes.workoutStart...Date.distantFuture, countsDown: false)
             .monospacedDigit()
             .font(.caption.monospacedDigit()).foregroundStyle(Ember.muted)
@@ -99,7 +117,7 @@ struct WorkoutActivityWidget: Widget {
         }
         DynamicIslandExpandedRegion(.trailing) {
           VStack(alignment: .trailing, spacing: 2) {
-            Text(state.rest != nil ? "REST" : (state.title ?? "Workout").uppercased())
+            Text(state.clockLabel(state.title ?? "Workout"))
               .font(.caption2.weight(.bold)).foregroundStyle(Ember.muted)
             ClockText(state: state, workoutStart: context.attributes.workoutStart)
               .font(.title2.weight(.bold).monospacedDigit())
@@ -116,14 +134,14 @@ struct WorkoutActivityWidget: Widget {
           }
         }
       } compactLeading: {
-        Image(systemName: "dumbbell.fill").foregroundStyle(Ember.accent)
+        Image(systemName: state.showsSetTimer ? "stopwatch" : "dumbbell.fill").foregroundStyle(Ember.accent)
       } compactTrailing: {
         ClockText(state: state, workoutStart: context.attributes.workoutStart)
           .font(.caption.weight(.semibold).monospacedDigit())
           .multilineTextAlignment(.trailing)
           .frame(maxWidth: 52)
       } minimal: {
-        if state.rest != nil {
+        if state.rest != nil || state.setTimerStartedAt != nil {
           ClockText(state: state, workoutStart: context.attributes.workoutStart)
             .font(.caption2.monospacedDigit())
             .multilineTextAlignment(.center)
