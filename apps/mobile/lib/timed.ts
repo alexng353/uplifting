@@ -156,7 +156,8 @@ export function pauseTimer(set: TimerFields, now: number): Partial<StoredSet> {
 
 /** Stop writes the timed time into the set (keeping speed and incline) and clears the timer. */
 export function stopTimer(set: StoredSet, now: number): Partial<StoredSet> {
-  const seconds = Math.round(timerElapsedMs(set, now) / 1000);
+  // Whole seconds, as the clock shows them: Stop on 0:59 logs 0:59.
+  const seconds = Math.floor(timerElapsedMs(set, now) / 1000);
   const time =
     seconds > 0 ? timedUpdate(seconds, set.speed, storedSpeedUnit(set.speedUnit), set.incline) : {};
   return { ...time, timerStartedAt: undefined, timerAccumMs: undefined };
