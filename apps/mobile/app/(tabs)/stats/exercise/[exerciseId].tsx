@@ -12,7 +12,7 @@ import { useSettings } from "../../../../hooks/useSettings";
 import { useThemeColors } from "../../../../hooks/useThemeColors";
 import { api, unwrap } from "../../../../lib/api";
 import { convertWeight } from "../../../../services/storage";
-import { formatTimedSet, timedFromServer } from "../../../../lib/timed";
+import { formatTimedSet, speedUnitSetting, timedFromServer } from "../../../../lib/timed";
 import {
   availableModes,
   defaultMode,
@@ -46,8 +46,9 @@ export default function ExerciseHistoryScreen() {
   const router = useRouter();
   const colors = useThemeColors();
   const [timeRange, setTimeRange] = useState<TimeRange>("6");
-  const { getDisplayUnit } = useSettings();
+  const { getDisplayUnit, settings } = useSettings();
   const unit = getDisplayUnit();
+  const speedUnit = speedUnitSetting(settings.speedUnit);
 
   const months = timeRange === "all" ? null : Number.parseInt(timeRange, 10);
   const { data: history, isLoading } = useExerciseHistory(exerciseId!, months);
@@ -115,7 +116,7 @@ export default function ExerciseHistoryScreen() {
   };
 
   const formatSet = (s: any): string => {
-    if (s.duration_seconds != null) return formatTimedSet(timedFromServer(s));
+    if (s.duration_seconds != null) return formatTimedSet(timedFromServer(s), speedUnit);
     const weight = convertWeight(Number(s.weight), s.weight_unit ?? "kg", unit);
     if (s.side) {
       return `${s.reps}x${weight}${unit} ${s.side}`;

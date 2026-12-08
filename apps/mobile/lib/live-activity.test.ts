@@ -33,6 +33,7 @@ const deps = (
       ? { reps: 6, weight: 220, weightUnit: "lbs" }
       : { reps: null, weight: null, weightUnit: null },
   unit: "lbs",
+  speedUnit: "km/h" as const,
   rest,
   now: 1000,
 });
@@ -117,6 +118,7 @@ test("superset: points at the next exercise, shows both, and carries the day tit
     targetSetCount: () => 3,
     suggestion: () => ({ reps: null, weight: null, weightUnit: null }),
     unit: "lbs",
+    speedUnit: "km/h" as const,
     rest: null,
     now: 0,
     title: "Lower",
@@ -131,8 +133,40 @@ test("superset: points at the next exercise, shows both, and carries the day tit
     targetSetCount: () => 3,
     suggestion: () => ({ reps: null, weight: null, weightUnit: null }),
     unit: "lbs",
+    speedUnit: "km/h" as const,
     rest: null,
     now: 0,
   });
   expect(tib.detail).toBe("Last 25 reps");
+});
+
+test("a treadmill set shows km/h and its running or paused timer", () => {
+  const walk = (extra: Partial<StoredSet>): StoredSet => ({
+    ...set(),
+    durationSeconds: 600,
+    speed: 3.5,
+    speedUnit: "mph",
+    incline: 3.5,
+    reps: 1,
+    weight: 0,
+    ...extra,
+  });
+  const base = { ...deps(null), now: 100_000 };
+  const running = liveStateFor(
+    workout([walk({}), { ...set(), timerStartedAt: 40_000, timerAccumMs: 30_000 }]),
+    0,
+    base,
+  );
+  // An old mph set, shown in his km/h setting.
+  expect(running.detail).toStartWith("Last 10:00 · 5.6 km/h · 3.5%");
+  // 60 s running plus 30 s from before a pause: counts up from 90 s ago.
+  expect(running.setTimerStartedAt).toBe(10_000);
+  expect(running.setTimerPaused).toBeUndefined();
+
+  const paused = liveStateFor(workout([{ ...set(), timerAccumMs: 754_000 }]), 0, base);
+  expect(paused.setTimerPaused).toBe("12:34");
+  expect(paused.setTimerStartedAt).toBeUndefined();
+
+  const none = liveStateFor(workout([walk({})]), 0, base);
+  expect("setTimerStartedAt" in none || "setTimerPaused" in none).toBe(false);
 });

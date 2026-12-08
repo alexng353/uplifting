@@ -8,6 +8,7 @@ import {
   type StoredWorkoutExercise,
 } from "../services/storage";
 import { convertRow, fromRows, isRowEmpty, rowSets, toRows, type SideMode } from "./set-rows";
+import { hasTimer } from "./timed";
 
 // isUnilateral now only means "has sided sets"; keep it in step with the rows.
 function withSets(e: StoredWorkoutExercise, sets: StoredSet[]): StoredWorkoutExercise {
@@ -256,7 +257,9 @@ export function trimTrailingEmptySetsMutation(
       if (e.exerciseId !== exerciseId) return e;
       const rows = toRows(e.sets);
       const trimmable = (i: number) =>
-        isRowEmpty(rows[i]) && rowSets(rows[i]).every((s) => s.autoAdded === true);
+        isRowEmpty(rows[i]) &&
+        // A row with its set timer going is in use, though nothing is logged yet.
+        rowSets(rows[i]).every((s) => s.autoAdded === true && !hasTimer(s));
       let lastKept = rows.length - 1;
       while (lastKept >= 0 && trimmable(lastKept)) lastKept -= 1;
       const keepUntil = lastKept + 1 + keepCount;

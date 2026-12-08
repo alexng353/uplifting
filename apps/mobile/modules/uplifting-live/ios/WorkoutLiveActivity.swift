@@ -20,7 +20,9 @@ enum WorkoutLiveActivity {
       restStartedAt: date("restStartedAt"),
       restEndsAt: date("restEndsAt"),
       title: (dict["title"] as? String).flatMap { $0.isEmpty ? nil : $0 },
-      superset: (dict["superset"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+      superset: (dict["superset"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+      setTimerStartedAt: date("setTimerStartedAt"),
+      setTimerPaused: (dict["setTimerPaused"] as? String).flatMap { $0.isEmpty ? nil : $0 })
   }
 
   static var current: [Activity<UpliftingWorkoutAttributes>] {

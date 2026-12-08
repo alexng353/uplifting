@@ -37,9 +37,33 @@ export function parseDuration(text: string): number | undefined {
   return total > 0 ? total : undefined;
 }
 
-/** Treadmill speed follows the weight unit: lbs -> mph, kg -> km/h. */
-export function speedUnitFor(displayUnit: string): "mph" | "km/h" {
-  return displayUnit === "lbs" ? "mph" : "km/h";
+export type SpeedUnit = "km/h" | "mph";
+
+/**
+ * Treadmill speed has its own setting (Settings -> Speed Unit), km/h by default: the
+ * Technogyms at Gold's read km/h. Each set keeps the unit it was typed in, so nothing
+ * stored is ever rewritten; screens convert to the setting when they show it.
+ */
+export function speedUnitSetting(unit: string | null | undefined): SpeedUnit {
+  return unit === "mph" ? "mph" : "km/h";
+}
+
+const KM_PER_MILE = 1.609344;
+
+/** Speed in another unit; a set without a stored unit predates km/h and is mph. */
+export function convertSpeed(
+  speed: number,
+  from: string | null | undefined,
+  to: SpeedUnit,
+): number {
+  const source = from === "km/h" ? "km/h" : "mph";
+  if (source === to) return speed;
+  return to === "km/h" ? speed * KM_PER_MILE : speed / KM_PER_MILE;
+}
+
+/** The speed as shown: in the setting's unit, one decimal ("3.5", "5.0"). */
+export function shownSpeed(speed: number, from: string | null | undefined, to: SpeedUnit): string {
+  return convertSpeed(speed, from, to).toFixed(1);
 }
 
 /** Distance covered at a steady speed, in mi for mph and km for km/h. */
@@ -49,12 +73,13 @@ export function distanceFor(speed: number, seconds: number): number {
 
 const trim = (n: number) => String(Math.round(n * 100) / 100);
 
-/** "10:00 · 3.5 mph · 3.5%". */
+/** "10:00 · 3.5 km/h · 3.5%", speed in the setting's unit whatever it was logged in. */
 export function formatTimedSet(
   set: Pick<StoredSet, "durationSeconds" | "speed" | "speedUnit" | "incline">,
+  unit: SpeedUnit,
 ): string {
   const parts = [formatDuration(set.durationSeconds ?? 0)];
-  if (set.speed != null) parts.push(`${trim(set.speed)} ${set.speedUnit ?? "mph"}`);
+  if (set.speed != null) parts.push(`${shownSpeed(set.speed, set.speedUnit, unit)} ${unit}`);
   if (set.incline != null) parts.push(`${trim(set.incline)}%`);
   return parts.join(" · ");
 }
@@ -87,6 +112,54 @@ export function timedUpdate(
     reps: logged ? 1 : undefined,
     weight: logged ? 0 : undefined,
   };
+}
+
+/*
+ * The set timer (Start / Pause / Stop on a timed set). It stores when it started and
+ * what earlier runs added up to, never a tick count, so it keeps time while the app is
+ * in the background or the phone is locked. Device-only: nothing here is synced.
+ */
+
+type TimerFields = Pick<StoredSet, "timerStartedAt" | "timerAccumMs">;
+
+export function timerRunning(set: TimerFields): boolean {
+  return set.timerStartedAt != null;
+}
+
+/** Running or paused: the row shows the timer bar. */
+export function hasTimer(set: TimerFields): boolean {
+  return set.timerStartedAt != null || set.timerAccumMs != null;
+}
+
+export function timerElapsedMs(set: TimerFields, now: number): number {
+  const run = set.timerStartedAt != null ? Math.max(0, now - set.timerStartedAt) : 0;
+  return (set.timerAccumMs ?? 0) + run;
+}
+
+export function startTimer(set: TimerFields, now: number): Partial<StoredSet> {
+  if (timerRunning(set)) return {};
+  return { timerStartedAt: now, timerAccumMs: set.timerAccumMs ?? 0 };
+}
+
+export function pauseTimer(set: TimerFields, now: number): Partial<StoredSet> {
+  if (!timerRunning(set)) return {};
+  return { timerStartedAt: undefined, timerAccumMs: timerElapsedMs(set, now) };
+}
+
+/** Stop writes the timed time into the set (keeping speed and incline) and clears the timer. */
+export function stopTimer(set: StoredSet, now: number, unit: SpeedUnit): Partial<StoredSet> {
+  const seconds = Math.round(timerElapsedMs(set, now) / 1000);
+  const time =
+    seconds > 0 ? timedUpdate(seconds, set.speed, set.speedUnit ?? unit, set.incline) : {};
+  return { ...time, timerStartedAt: undefined, timerAccumMs: undefined };
+}
+
+/**
+ * The Live Activity's count-up start: now minus what has been timed, so
+ * Text(timerInterval:) shows the right time with no updates. Only while running.
+ */
+export function timerClockStart(set: TimerFields, now: number): number | undefined {
+  return timerRunning(set) ? now - timerElapsedMs(set, now) : undefined;
 }
 
 /** A weight set's short label; bodyweight-only sets read "25 reps", not "25×0". */

@@ -21,6 +21,10 @@ struct UpliftingWorkoutAttributes: ActivityAttributes {
     var title: String? = nil
     /// In a superset, each exercise's progress, e.g. "Tibialis Raise 2/3 · Reverse Lunge 1/3".
     var superset: String? = nil
+    /// A running set timer (treadmill and other timed sets), counting up from this date.
+    var setTimerStartedAt: Date? = nil
+    /// A paused set timer's time, e.g. "12:34".
+    var setTimerPaused: String? = nil
   }
 
   var workoutId: String

@@ -56,6 +56,7 @@ export function useSettings() {
         colorScheme:
           (serverSettings.colorScheme as "light" | "dark" | "system") ?? prev.colorScheme,
         currentGymId: serverSettings.currentGymId ?? prev.currentGymId ?? null,
+        speedUnit: prev.speedUnit ?? DEFAULT_SETTINGS.speedUnit,
         autoAddSet: prev.autoAddSet,
         autoRemoveEmptySet: prev.autoRemoveEmptySet,
         bodyweight: prev.bodyweight,

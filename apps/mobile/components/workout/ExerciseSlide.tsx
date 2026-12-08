@@ -54,7 +54,7 @@ import {
 } from "../../lib/target-sets";
 import { replaceSetCounts } from "../../services/storage";
 import TimedSetRow, { TimedHeader } from "./TimedSetRow";
-import { isTimedSet, speedUnitFor, timedUpdate } from "../../lib/timed";
+import { isTimedSet, speedUnitSetting, timedUpdate } from "../../lib/timed";
 import { singleLineInput } from "../../lib/input-style";
 import { lightTap } from "../../lib/haptics";
 import { compareSet, type SetResult } from "../../lib/set-result";
@@ -579,7 +579,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
   );
   // Treadmill walks and other timed exercises log time, speed and incline.
   const timed = exercise.measure === "timed";
-  const speedUnit = speedUnitFor(displayUnit);
+  const speedUnit = speedUnitSetting(settings.speedUnit);
 
   // One numbered row per set; each row has its own mode (bilateral, unilateral, split).
   const rows = useMemo(() => toRows(exercise.sets), [exercise.sets]);
@@ -1357,6 +1357,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
         visible={showProfileModal}
         animationType="slide"
         presentationStyle="pageSheet"
+        allowSwipeDismissal
         onRequestClose={() => setShowProfileModal(false)}
       >
         <View className="flex-1 bg-white dark:bg-zinc-900">
@@ -1432,6 +1433,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
         visible={showCreateProfileModal}
         animationType="slide"
         presentationStyle="pageSheet"
+        allowSwipeDismissal
         onRequestClose={() => setShowCreateProfileModal(false)}
       >
         <KeyboardAvoidingView
@@ -1501,6 +1503,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
         visible={showNoteModal}
         animationType="slide"
         presentationStyle="pageSheet"
+        allowSwipeDismissal
         onRequestClose={() => setShowNoteModal(false)}
       >
         <View className="flex-1 bg-white dark:bg-zinc-900">

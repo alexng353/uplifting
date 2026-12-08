@@ -2,7 +2,17 @@ import type { StoredSet, StoredWorkout, StoredWorkoutExercise } from "../service
 import type { SetSuggestion } from "./previous-sets";
 import { rowSets, toRows } from "./set-rows";
 import { convertWeight } from "./units";
-import { formatTimedSet, isTimedSet, liftLabel } from "./timed";
+import {
+  formatDuration,
+  formatTimedSet,
+  isTimedSet,
+  liftLabel,
+  timerClockStart,
+  timerElapsedMs,
+  timerRunning,
+  hasTimer,
+  type SpeedUnit,
+} from "./timed";
 import { supersetProgress } from "./supersets";
 
 /** What the Live Activity shows. Mirrors UpliftingWorkoutAttributes.ContentState. */
@@ -14,6 +24,10 @@ export interface LiveWorkoutState {
   restEndsAt?: number;
   title?: string;
   superset?: string;
+  /** A running set timer: epoch ms it would have started at, so the widget counts up. */
+  setTimerStartedAt?: number;
+  /** A paused set timer's time, e.g. "12:34". */
+  setTimerPaused?: string;
 }
 
 export interface RestWindow {
@@ -29,6 +43,8 @@ export interface LiveStateDeps {
     setNumber: number,
   ) => SetSuggestion;
   unit: string;
+  /** Treadmill speed is shown in this unit (Settings -> Speed Unit). */
+  speedUnit: SpeedUnit;
   rest: RestWindow | null;
   now: number;
   /** The day label (picked at Start, or inferred once there's enough to go on). */
@@ -45,12 +61,12 @@ export function isSetDone(set: StoredSet): boolean {
 // "25 reps" for bodyweight-only sets, never "25×0 lbs".
 const lift = liftLabel;
 
-function rowLift(sets: StoredSet[], unit: string): string | null {
+function rowLift(sets: StoredSet[], unit: string, speedUnit: SpeedUnit): string | null {
   const done = sets.filter(isSetDone);
   if (done.length === 0) return null;
   const labels = done.map((s) =>
     isTimedSet(s)
-      ? formatTimedSet(s)
+      ? formatTimedSet(s, speedUnit)
       : lift(s.reps!, convertWeight(s.weight!, s.weightUnit, unit), unit),
   );
   // An L/R pair with equal sides reads as one lift.
@@ -67,12 +83,29 @@ function exerciseFor(workout: StoredWorkout, index: number): StoredWorkoutExerci
   return workout.exercises.at(-1);
 }
 
+/** The set timer on the Lock Screen: the running one, else a paused one; none when off. */
+function setTimerState(
+  workout: StoredWorkout,
+  now: number,
+): Pick<LiveWorkoutState, "setTimerStartedAt" | "setTimerPaused"> {
+  const sets = workout.exercises.flatMap((e) => e.sets).filter(hasTimer);
+  const running = sets.find(timerRunning);
+  if (running) return { setTimerStartedAt: timerClockStart(running, now) };
+  const paused = sets[0];
+  return paused
+    ? { setTimerPaused: formatDuration(Math.floor(timerElapsedMs(paused, now) / 1000)) }
+    : {};
+}
+
 export function liveStateFor(
   workout: StoredWorkout,
   activeIndex: number,
   deps: LiveStateDeps,
 ): LiveWorkoutState {
-  const titled = deps.title ? { title: deps.title } : {};
+  const titled = {
+    ...(deps.title ? { title: deps.title } : {}),
+    ...setTimerState(workout, deps.now),
+  };
   // In a superset the Lock Screen points at the next exercise of the round and shows
   // every member's progress.
   const active = exerciseFor(workout, activeIndex);
@@ -125,12 +158,12 @@ function singleState(
 
   const parts: string[] = [];
   const lastRow = doneRows.at(-1);
-  const last = lastRow ? rowLift(rowSets(lastRow), deps.unit) : null;
+  const last = lastRow ? rowLift(rowSets(lastRow), deps.unit, deps.speedUnit) : null;
   if (last) parts.push(`Last ${last}`);
   if (!allDone) {
     const s = deps.suggestion(exercise.exerciseId, exercise.profileId, setNumber);
     if (s.durationSeconds != null) {
-      parts.push(`Target ${formatTimedSet(s)}`);
+      parts.push(`Target ${formatTimedSet(s, deps.speedUnit)}`);
     } else if (s.reps != null) {
       const w = convertWeight(s.weight ?? 0, s.weightUnit ?? deps.unit, deps.unit);
       parts.push(`Target ${lift(s.reps, w, deps.unit)}`);
