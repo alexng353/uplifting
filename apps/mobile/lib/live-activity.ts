@@ -1,6 +1,6 @@
 import type { StoredSet, StoredWorkout, StoredWorkoutExercise } from "../services/storage";
 import type { SetSuggestion } from "./previous-sets";
-import { rowSets, toRows } from "./set-rows";
+import { fromRows, rowSets, toRows } from "./set-rows";
 import { convertWeight } from "./units";
 import {
   formatDuration,
@@ -68,11 +68,8 @@ function workingOnly(workout: StoredWorkout, deps: LiveStateDeps): StoredWorkout
     exercises: workout.exercises.map((e) => {
       const kinds = kindsOf(e);
       if (!kinds.includes("warmup")) return e;
-      const keep = toRows(e.sets)
-        .filter((_, i) => kinds[i] !== "warmup")
-        .flatMap(rowSets);
-      const ids = new Set(keep.map((s) => s.id));
-      return { ...e, sets: e.sets.filter((s) => ids.has(s.id)) };
+      // Rebuilt from whole rows, so L/R pairs stay paired as they were.
+      return { ...e, sets: fromRows(toRows(e.sets).filter((_, i) => kinds[i] !== "warmup")) };
     }),
   };
 }
