@@ -3,6 +3,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import type { StoredSet, StoredWorkout } from "../services/storage";
 import { liveStateFor } from "./live-activity";
+import { warmupKinds } from "./warmup-apply";
 
 let n = 0;
 const set = (reps?: number, weight?: number, side?: "L" | "R", layout?: "combined"): StoredSet => ({
@@ -169,4 +170,49 @@ test("a treadmill set shows km/h and its running or paused timer", () => {
 
   const none = liveStateFor(workout([walk({})]), 0, base);
   expect("setTimerStartedAt" in none || "setTimerPaused" in none).toBe(false);
+});
+
+// Alex, Dec 8: Pendulum Squat, 1 warmup + 3 working; the Lock Screen read "Set 2/4 · Last 6×45".
+test("warmups are not counted: Set 1/3 after the warmup, and Last skips it", () => {
+  const warm = { ...set(6, 45), warmup: true };
+  const squat = (sets: StoredSet[]): StoredWorkout => ({
+    ...workout(sets),
+    exercises: [{ exerciseId: "pendulum", exerciseName: "Pendulum Squat", sets }],
+  });
+  const deps3 = {
+    ...deps(3),
+    rowKinds: (e: StoredWorkout["exercises"][number]) => warmupKinds(e, []),
+  };
+
+  const afterWarmup = liveStateFor(squat([warm, set(), set(), set()]), 0, deps3);
+  expect(afterWarmup.setLabel).toBe("Set 1/3");
+  expect(afterWarmup.detail).not.toContain("6×45");
+
+  const afterOne = liveStateFor(squat([warm, set(6, 100), set(), set()]), 0, deps3);
+  expect(afterOne.setLabel).toBe("Set 2/3");
+  expect(afterOne.detail).toStartWith("Last 6×100 lbs");
+
+  const allDone = liveStateFor(squat([warm, set(6, 100), set(6, 100), set(6, 100)]), 0, deps3);
+  expect(allDone.setLabel).toBe("3/3 sets done");
+});
+
+test("superset progress does not count warmups", () => {
+  const w: StoredWorkout = {
+    ...workout([]),
+    exercises: [
+      {
+        exerciseId: "pendulum",
+        exerciseName: "Pendulum Squat",
+        sets: [{ ...set(6, 45), warmup: true }, set(6, 100), set()],
+      },
+      { exerciseId: "curl", exerciseName: "Leg Curl", sets: [set(10, 80), set()] },
+    ],
+  };
+  const state = liveStateFor(w, 0, {
+    ...deps(3),
+    supersets: [["pendulum", "curl"]],
+    rowKinds: (e) => warmupKinds(e, []),
+  });
+  expect(state.superset).toBe("Pendulum Squat 1/3 · Leg Curl 1/3");
+  expect(state.setLabel).toBe("Next · Set 2/3");
 });

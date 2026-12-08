@@ -14,6 +14,7 @@ import {
   type SpeedUnit,
 } from "./timed";
 import { supersetProgress } from "./supersets";
+import type { WarmupKind } from "./warmup";
 
 /** What the Live Activity shows. Mirrors UpliftingWorkoutAttributes.ContentState. */
 export interface LiveWorkoutState {
@@ -51,6 +52,29 @@ export interface LiveStateDeps {
   title?: string;
   /** Live superset groups (lib/supersets); none when omitted. */
   supersets?: string[][];
+  /**
+   * Warmup or working per row, as the workout screen shows it (lib/warmup-apply). The Lock
+   * Screen counts working sets only: "Set 1/3" after a warmup, never "Set 2/4".
+   */
+  rowKinds?: (exercise: StoredWorkoutExercise) => readonly WarmupKind[];
+}
+
+/** The workout with warmup rows left out, so set numbers, Last and progress skip them. */
+function workingOnly(workout: StoredWorkout, deps: LiveStateDeps): StoredWorkout {
+  const kindsOf = deps.rowKinds;
+  if (!kindsOf) return workout;
+  return {
+    ...workout,
+    exercises: workout.exercises.map((e) => {
+      const kinds = kindsOf(e);
+      if (!kinds.includes("warmup")) return e;
+      const keep = toRows(e.sets)
+        .filter((_, i) => kinds[i] !== "warmup")
+        .flatMap(rowSets);
+      const ids = new Set(keep.map((s) => s.id));
+      return { ...e, sets: e.sets.filter((s) => ids.has(s.id)) };
+    }),
+  };
 }
 
 /** A set counts as done once both fields hold a value, the same as the green check. */
@@ -98,14 +122,17 @@ function setTimerState(
 }
 
 export function liveStateFor(
-  workout: StoredWorkout,
+  full: StoredWorkout,
   activeIndex: number,
   deps: LiveStateDeps,
 ): LiveWorkoutState {
   const titled = {
     ...(deps.title ? { title: deps.title } : {}),
-    ...setTimerState(workout, deps.now),
+    ...setTimerState(full, deps.now),
   };
+  // Everything below counts working sets only; exercises keep their indexes.
+  const workout = workingOnly(full, deps);
+  const inner = { ...deps, rowKinds: undefined };
   // In a superset the Lock Screen points at the next exercise of the round and shows
   // every member's progress.
   const active = exerciseFor(workout, activeIndex);
@@ -120,13 +147,13 @@ export function liveStateFor(
     const fewest = Math.min(...order.map(doneRows));
     const nextId = order.find((id) => doneRows(id) === fewest)!;
     const nextIndex = workout.exercises.findIndex((e) => e.exerciseId === nextId);
-    const base = liveStateFor(workout, nextIndex, { ...deps, supersets: undefined });
+    const base = liveStateFor(workout, nextIndex, { ...inner, supersets: undefined });
     const progress = supersetProgress(group, workout.exercises, (id) =>
       deps.targetSetCount(id, workout.exercises.find((e) => e.exerciseId === id)?.profileId),
     );
     return { ...base, setLabel: `Next · ${base.setLabel}`, superset: progress, ...titled };
   }
-  return { ...singleState(workout, activeIndex, deps), ...titled };
+  return { ...singleState(workout, activeIndex, inner), ...titled };
 }
 
 function singleState(
