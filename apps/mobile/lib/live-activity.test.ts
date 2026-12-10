@@ -216,3 +216,14 @@ test("superset progress does not count warmups", () => {
   expect(state.superset).toBe("Pendulum Squat 1/3 · Leg Curl 1/3");
   expect(state.setLabel).toBe("Next · Set 2/3");
 });
+
+// Dec 10: the usual count is two, but three working rows are present today.
+test("chest press counts today's working rows in the Lock Screen denominator", () => {
+  const w = workout([set(6, 100), set(7, 215), set(), set()]);
+  const previous = [set(6, 100), set(7, 215), set(6, 215)];
+  const state = liveStateFor(w, 0, {
+    ...deps(2),
+    rowKinds: (e) => warmupKinds(e, previous),
+  });
+  expect(state.setLabel).toBe("Set 2/3");
+});
