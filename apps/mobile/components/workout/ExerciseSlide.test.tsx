@@ -617,6 +617,51 @@ describe("accept suggestion", () => {
   });
 });
 
+describe("Dec 10 pending warmup labels", () => {
+  test("an explicit working flag overrides a pending warmup suggestion", async () => {
+    warmupCount = 1;
+    previous = [
+      makeSet("pw", { reps: 6, weight: 25, warmup: true }),
+      makeSet("p1", { reps: 6, weight: 45 }),
+    ];
+    await renderSets([makeSet("first", { warmup: false }), makeSet("second")]);
+    expect(
+      renderer.root.findAll((n) => n.props.testID === "warmup-set" && typeof n.type === "string"),
+    ).toHaveLength(0);
+  });
+
+  test("a suggested warmup has its own label before acceptance and keeps the ring stable", async () => {
+    const { getPreviousSetSuggestion } = await import("../../lib/previous-sets");
+    previous = [
+      makeSet("pw", { reps: 6, weight: 25, warmup: true }),
+      makeSet("p1", { reps: 7, weight: 45 }),
+      makeSet("p2", { reps: 5, weight: 45 }),
+    ];
+    warmupCount = 1;
+    target = 2;
+    suggestionFor = (n, side, warmup) =>
+      getPreviousSetSuggestion({ exercise_default: previous }, "exercise", undefined, n, side, {
+        warmup,
+      });
+    await renderSets([makeSet("warm"), makeSet("work-1"), makeSet("work-2")]);
+    const warmLabels = () =>
+      renderer.root
+        .findAll((n) => n.props.testID === "warmup-set" && typeof n.type === "string")
+        .map((n) => n.props.accessibilityLabel);
+    const ringIds = () =>
+      renderer.root
+        .findAll((n) => typeof n.type !== "string" && n.props.set?.id && n.props.isTarget === true)
+        .map((n) => n.props.set.id);
+    expect(warmLabels()).toEqual(["w1, warmup set. Long-press for a working set"]);
+    expect(ringIds()).toEqual(["work-2"]);
+    expect([0, 1, 2].map((i) => input(i, "reps").props.placeholder)).toEqual(["6", "7", "5"]);
+    await act(() => acceptButton(0).props.onPress());
+    expect(warmLabels()).toEqual(["w1, warmup set. Long-press for a working set"]);
+    expect(ringIds()).toEqual(["work-2"]);
+    expect([1, 2].map((i) => input(i, "reps").props.placeholder)).toEqual(["7", "5"]);
+  });
+});
+
 describe("warmup sets", () => {
   const labels = () =>
     renderer.root
@@ -678,7 +723,7 @@ describe("warmup sets", () => {
     await renderSets([...pair(1, { reps: 6 }), ...pair(2), ...pair(3)], true, "Machine");
     const rowCount = () => renderer.root.findAllByType(TextInput).length / 2;
     expect(rowCount()).toBe(3);
-    expect(labels()).toEqual([]);
+    expect(labels()).toEqual(["w1"]);
 
     await act(() => acceptButton(0).props.onPress());
     expect(labels()).toEqual(["w1"]);

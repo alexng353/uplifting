@@ -593,12 +593,6 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
     [getPrevious, exercise.exerciseId, exercise.profileId],
   );
   const kinds = useMemo(() => warmupKinds(exercise, previousSets), [exercise, previousSets]);
-  const rowNumbers = useMemo(() => {
-    let w = 0;
-    let n = 0;
-    return kinds.map((k) => (k === "warmup" ? { warm: ++w } : { work: ++n }));
-  }, [kinds]);
-  const workingNumber = (i: number) => rowNumbers[i]?.work ?? i + 1;
   const rowsDone = useMemo(
     () =>
       rows.map(
@@ -608,13 +602,23 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
   );
   // Each row suggests from the matching part of last session: warmups for warmup rows,
   // working sets for the rest (lib/previous-sets suggestionSlot).
-  const suggestFor = (rowIndex: number, side?: "L" | "R") => {
-    const slot = suggestionSlot(
+  const slotFor = (rowIndex: number, side?: "L" | "R") =>
+    suggestionSlot(
       kinds,
       rowsDone,
       rowIndex,
       getWarmupCount(exercise.exerciseId, exercise.profileId, side),
+      rows.map((r) => rowSets(r).find((s) => s.warmup != null)?.warmup),
     );
+  // A pending row already suggests a warmup: label it that way before accepting it.
+  // Keep the logged classifier separate so automatic reclassification still adds a working row.
+  const rowNumbers = rows.map((row, i) => {
+    const slot = slotFor(i, row.kind === "bilateral" ? undefined : "R");
+    return slot.warmup ? { warm: slot.n } : { work: slot.n };
+  });
+  const workingNumber = (i: number) => rowNumbers[i]?.work ?? i + 1;
+  const suggestFor = (rowIndex: number, side?: "L" | "R") => {
+    const slot = slotFor(rowIndex, side);
     return getSuggestion(exercise.exerciseId, exercise.profileId, slot.n, side, {
       warmup: slot.warmup,
     });
@@ -645,7 +649,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
   // Superset chip: shown while this exercise alternates with another (lib/supersets).
   // Quiet WARMUP / WORKING labels, only when the exercise has warmup rows.
   const headerFor = (index: number) => {
-    if (!kinds.includes("warmup")) return null;
+    if (!rowNumbers.some((n) => n.warm != null)) return null;
     const warm = rowNumbers[index]?.warm != null;
     if (index > 0 && (warm || rowNumbers[index - 1]?.warm == null)) return null;
     return (

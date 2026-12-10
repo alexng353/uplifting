@@ -131,3 +131,21 @@ test("an unflagged old session counts heavy ramp sets as warmups", async () => {
   expect(lastWarmupCount(history, "pec", undefined)).toBe(2);
   expect(splitSession(sets).working.length).toBe(2);
 });
+
+test("pending warmups reserve their history slots before and after acceptance", async () => {
+  const { suggestionSlot } = await import("./previous-sets");
+  const pending = ["working", "working", "working", "working"] as const;
+  const expected = [
+    { warmup: true, n: 1 },
+    { warmup: true, n: 2 },
+    { warmup: false, n: 1 },
+    { warmup: false, n: 2 },
+  ];
+  expect(
+    pending.map((_, i) => suggestionSlot(pending, [false, false, false, false], i, 2)),
+  ).toEqual(expected);
+  const accepted = ["warmup", "warmup", "working", "working"] as const;
+  expect(
+    accepted.map((_, i) => suggestionSlot(accepted, [true, true, false, false], i, 2)),
+  ).toEqual(expected);
+});

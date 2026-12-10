@@ -172,7 +172,9 @@ function singleState(
   const nextIndex = rows.findIndex((row) => !rowSets(row).every(isSetDone));
   // Every row done: the next set would be a new one.
   const setNumber = (nextIndex === -1 ? rows.length : nextIndex) + 1;
-  const target = deps.targetSetCount(exercise.exerciseId, exercise.profileId);
+  const usualTarget = deps.targetSetCount(exercise.exerciseId, exercise.profileId);
+  // Extra working rows belong to today's workout even when history usually stops earlier.
+  const target = usualTarget == null ? null : Math.max(usualTarget, rows.length);
   const allDone = target != null && doneRows.length >= target && nextIndex === -1;
   const setLabel = allDone
     ? `${doneRows.length}/${target} sets done`
