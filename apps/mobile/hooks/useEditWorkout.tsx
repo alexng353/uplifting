@@ -51,16 +51,22 @@ function transformToStoredWorkout(
       exerciseType: exercise?.exercise_type,
       ...(exercise?.measure === "timed" ? { measure: "timed" as const } : null),
       isUnilateral: group.is_unilateral,
-      sets: group.sets.map((s: any) => ({
-        id: s.id ?? generateId(),
-        reps: s.reps,
-        weight: Number(s.weight),
-        weightUnit: s.weightUnit ?? s.weight_unit ?? "kg",
-        createdAt: s.createdAt ?? s.created_at ?? new Date().toISOString(),
-        side: s.side as "L" | "R" | undefined,
-        bodyweight: s.bodyweight ? Number(s.bodyweight) : undefined,
-        ...timedFromServer(s),
-      })),
+      sets: group.sets
+        .map((s: any) => ({
+          id: s.id ?? generateId(),
+          reps: s.reps,
+          weight: Number(s.weight),
+          weightUnit: s.weightUnit ?? s.weight_unit ?? "kg",
+          createdAt: s.createdAt ?? s.created_at ?? new Date().toISOString(),
+          side: s.side as "L" | "R" | undefined,
+          bodyweight: s.bodyweight ? Number(s.bodyweight) : undefined,
+          ...timedFromServer(s),
+          // Editing preserves the saved classification, including explicit working sets.
+          warmup: (s.isWarmup ?? s.is_warmup) === true,
+        }))
+        .sort(
+          (a: { warmup: boolean }, b: { warmup: boolean }) => Number(b.warmup) - Number(a.warmup),
+        ),
     };
   });
 

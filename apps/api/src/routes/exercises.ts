@@ -347,7 +347,7 @@ export const exerciseRoutes = new Elysia({ prefix: "/exercises" })
         WHERE s.user_id = ${userId} AND s.exercise_id = ${params.exerciseId}
           AND (${profileId}::uuid IS NULL OR s.profile_id = ${profileId}::uuid)
           AND (${sinceDate}::timestamptz IS NULL OR w.start_time >= ${sinceDate}::timestamptz)
-        ORDER BY w.start_time ASC, s.created_at ASC
+        ORDER BY w.start_time ASC, w.id, s.is_warmup DESC, s.set_position ASC NULLS LAST, s.created_at ASC, s.id
       `;
 
       // Group by workout_id

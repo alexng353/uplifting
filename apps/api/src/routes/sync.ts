@@ -17,7 +17,7 @@ export const syncRoutes = new Elysia({ prefix: "/sync" })
       sql`SELECT gym_id, exercise_id, profile_id FROM user_gym_profile_mappings WHERE user_id = ${userId}`,
       sql`
           WITH ranked_sets AS (
-              SELECT s.exercise_id, s.profile_id, s.reps, s.weight, s.weight_unit, s.side, s.created_at,
+              SELECT s.exercise_id, s.profile_id, s.reps, s.weight, s.weight_unit, s.side, s.created_at, s.id, s.set_position, s.workout_id, w.start_time AS workout_start_time,
                 s.duration_seconds, s.speed, s.speed_unit, s.incline, s.distance, s.distance_unit, s.is_warmup,
                   DENSE_RANK() OVER (
                       PARTITION BY s.exercise_id, s.profile_id, (s.side IS NOT NULL)
@@ -29,7 +29,7 @@ export const syncRoutes = new Elysia({ prefix: "/sync" })
           SELECT exercise_id, profile_id, reps, weight, weight_unit, side,
           duration_seconds, speed, speed_unit, incline, distance, distance_unit, is_warmup
           FROM ranked_sets WHERE workout_rank = 1
-          ORDER BY exercise_id, profile_id, created_at ASC
+          ORDER BY exercise_id, profile_id, workout_start_time ASC, workout_id, is_warmup DESC, set_position ASC NULLS LAST, created_at ASC, id
         `,
       sql`
           WITH recent AS (
@@ -145,7 +145,7 @@ export const syncRoutes = new Elysia({ prefix: "/sync" })
         // submitted order so exercise order is preserved independently of
         // createdAt (and survives later edits/reorders).
         for (const [position, exercise] of body.exercises.entries()) {
-          for (const s of exercise.sets) {
+          for (const [setPosition, s] of exercise.sets.entries()) {
             await tx.insert(userSets).values({
               userId,
               workoutId: workout.id,
@@ -158,6 +158,7 @@ export const syncRoutes = new Elysia({ prefix: "/sync" })
               bodyweight: s.bodyweight ? String(s.bodyweight) : undefined,
               ...timedValues(s),
               position,
+              setPosition,
               createdAt: s.created_at ? new Date(s.created_at) : new Date(),
             });
           }
@@ -187,7 +188,7 @@ export const syncRoutes = new Elysia({ prefix: "/sync" })
           ? []
           : await sql`
         WITH ranked_sets AS (
-            SELECT s.exercise_id, s.profile_id, s.reps, s.weight, s.weight_unit, s.side, s.created_at,
+            SELECT s.exercise_id, s.profile_id, s.reps, s.weight, s.weight_unit, s.side, s.created_at, s.id, s.set_position, s.workout_id, w.start_time AS workout_start_time,
                 s.duration_seconds, s.speed, s.speed_unit, s.incline, s.distance, s.distance_unit, s.is_warmup,
                 DENSE_RANK() OVER (
                     PARTITION BY s.exercise_id, s.profile_id, (s.side IS NOT NULL)
@@ -200,7 +201,7 @@ export const syncRoutes = new Elysia({ prefix: "/sync" })
         SELECT exercise_id, profile_id, reps, weight, weight_unit, side,
           duration_seconds, speed, speed_unit, incline, distance, distance_unit, is_warmup
         FROM ranked_sets WHERE workout_rank = 1
-        ORDER BY exercise_id, profile_id, created_at ASC
+        ORDER BY exercise_id, profile_id, workout_start_time ASC, workout_id, is_warmup DESC, set_position ASC NULLS LAST, created_at ASC, id
       `;
 
       const previousSets: Record<string, Record<string, unknown>[]> = {};

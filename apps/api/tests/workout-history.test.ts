@@ -191,4 +191,69 @@ describe.skipIf(!socket)("workout history", () => {
     // Upload order must not replace more recent history for either mode.
     await submit(1, [bilateral(50), ...unilateral(25)]);
   });
+  test("display order survives sync, bootstrap, history and editing when row timestamps disagree", async () => {
+    const [exercise] = await db
+      .insert(schema.exercises)
+      .values({ name: "Adduction order", exerciseType: "machine" })
+      .returning();
+    const sets = [
+      {
+        reps: 6,
+        weight: 75,
+        weight_unit: "lbs",
+        is_warmup: true,
+        created_at: "2026-12-11T21:55:05.492Z",
+      },
+      {
+        reps: 9,
+        weight: 100,
+        weight_unit: "lbs",
+        is_warmup: false,
+        created_at: "2026-12-11T21:54:57.483Z",
+      },
+      {
+        reps: 8,
+        weight: 105,
+        weight_unit: "lbs",
+        is_warmup: false,
+        created_at: "2026-12-11T21:55:45.891Z",
+      },
+    ];
+    const body = {
+      start_time: "2026-12-11T21:00:00Z",
+      end_time: "2026-12-11T22:00:00Z",
+      exercises: [{ exercise_id: exercise.id, sets }],
+    };
+    const synced = await request("/sync/workout", "POST", body);
+    const weights = (xs: any[]) => xs.map((s) => Number(s.weight));
+    const key = `${exercise.id}_default`;
+    expect(weights(synced.previous_sets[key])).toEqual([75, 100, 105]);
+    expect(weights((await request("/sync/bootstrap")).previous_sets[key])).toEqual([75, 100, 105]);
+    expect(weights((await request(`/exercises/${exercise.id}/history`)).history[0].sets)).toEqual([
+      75, 100, 105,
+    ]);
+    const saved = await request(`/workouts/${synced.workout_id}`);
+    expect(weights(saved.exercises[0].sets)).toEqual([75, 100, 105]);
+    expect(saved.exercises[0].sets[0].isWarmup).toBe(true);
+    const edited = await request(`/workouts/${synced.workout_id}`, "PUT", {
+      ...body,
+      exercises: [{ exercise_id: exercise.id, sets: [sets[0], sets[2], sets[1]] }],
+    });
+    expect(weights(edited.exercises[0].sets)).toEqual([75, 105, 100]);
+    expect(weights((await request(`/workouts/${synced.workout_id}`)).exercises[0].sets)).toEqual([
+      75, 105, 100,
+    ]);
+    expect(edited.exercises[0].sets[0].createdAt).toBe(sets[0].created_at);
+    // Pre-migration rows have no index, but a saved warmup still belongs first.
+    await sql`UPDATE user_sets SET set_position = NULL WHERE workout_id = ${synced.workout_id}`;
+    const legacy = await request(`/workouts/${synced.workout_id}`);
+    expect(legacy.exercises[0].sets[0]).toMatchObject({ weight: "75.00", isWarmup: true });
+    // An old editor may still have the pre-fix timestamp order cached and omit flags.
+    const oldClientSets = [sets[1], sets[0], sets[2]].map(({ is_warmup: _flag, ...set }) => set);
+    const oldEdit = await request(`/workouts/${synced.workout_id}`, "PUT", {
+      ...body,
+      exercises: [{ exercise_id: exercise.id, sets: oldClientSets }],
+    });
+    expect(oldEdit.exercises[0].sets[0]).toMatchObject({ weight: "75.00", isWarmup: true });
+  });
 });
