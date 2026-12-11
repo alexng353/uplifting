@@ -149,3 +149,10 @@ test("pending warmups reserve their history slots before and after acceptance", 
     accepted.map((_, i) => suggestionSlot(accepted, [true, true, false, false], i, 2)),
   ).toEqual(expected);
 });
+
+test("mixed-unit history compares physical weights when identifying warmups", async () => {
+  const { splitSession } = await import("./previous-sets");
+  const history = [set(132), { ...set(80), weightUnit: "kg" }, { ...set(90), weightUnit: "kg" }];
+  expect(splitSession(history).warmups).toHaveLength(2);
+  expect(splitSession(history).working).toEqual([history[2]]);
+});

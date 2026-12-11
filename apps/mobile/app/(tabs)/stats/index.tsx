@@ -18,6 +18,7 @@ import { useAllTimeStats } from "../../../hooks/useAllTimeStats";
 import { useUsedExercises } from "../../../hooks/useUsedExercises";
 import { useSettings } from "../../../hooks/useSettings";
 import { useThemeColors } from "../../../hooks/useThemeColors";
+import { useExerciseUnits } from "../../../hooks/useExerciseUnits";
 import { convertWeight } from "../../../services/storage";
 import MusclesWorked from "../../../components/stats/MusclesWorked";
 import SearchField from "../../../components/SearchField";
@@ -217,6 +218,7 @@ function AllTimeTab({ refreshing, onRefresh }: { refreshing: boolean; onRefresh:
   const streak = useStreak();
   const { getDisplayUnit } = useSettings();
   const unit = getDisplayUnit();
+  const { getUnit } = useExerciseUnits(unit);
 
   if (isLoading) {
     return (
@@ -307,7 +309,8 @@ function AllTimeTab({ refreshing, onRefresh }: { refreshing: boolean; onRefresh:
                 </Text>
                 <Text className="text-sm text-zinc-400 dark:text-zinc-500">
                   {ex.workout_count} workouts · {ex.total_sets} sets ·{" "}
-                  {formatVolume(convertWeight(Number(ex.total_volume), "kg", unit))} {unit}
+                  {formatVolume(convertWeight(Number(ex.total_volume), "kg", getUnit(ex.id)))}{" "}
+                  {getUnit(ex.id)}
                 </Text>
               </View>
             </View>

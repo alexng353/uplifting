@@ -1,4 +1,5 @@
 import type { StoredPreviousSets, StoredSet } from "../services/storage";
+import { weightInKg } from "./units";
 import { RAMP_SHARE } from "./warmup";
 
 // A null field means the history has no value for it; callers pick their own fallback.
@@ -26,8 +27,11 @@ export function splitSession(sets: readonly StoredSet[]): {
   if (sets.some((s) => s.warmup != null)) {
     return { warmups: sets.filter((s) => s.warmup), working: sets.filter((s) => !s.warmup) };
   }
-  const top = Math.max(0, ...sets.map((s) => s.weight ?? 0));
-  const first = top > 0 ? sets.findIndex((s) => (s.weight ?? 0) >= top * RAMP_SHARE) : 0;
+  const top = Math.max(0, ...sets.map((s) => weightInKg(s.weight ?? 0, s.weightUnit)));
+  const first =
+    top > 0
+      ? sets.findIndex((s) => weightInKg(s.weight ?? 0, s.weightUnit) >= top * RAMP_SHARE)
+      : 0;
   return { warmups: sets.slice(0, first), working: sets.slice(first) };
 }
 

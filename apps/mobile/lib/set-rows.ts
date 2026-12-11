@@ -101,7 +101,13 @@ export function convertRow(row: SetRow, mode: SideMode, newId: () => string): Se
     return {
       ...row,
       layout,
-      left: { ...row.left, reps: row.right.reps, weight: row.right.weight },
+      left: {
+        ...row.left,
+        reps: row.right.reps,
+        weight: row.right.weight,
+        weightUnit: row.right.weightUnit,
+        bodyweight: row.right.bodyweight,
+      },
     };
   }
   const { side: _side, layout: _layout, ...set } = row.set;

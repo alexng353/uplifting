@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { View, Text, TextInput, Pressable, ScrollView, Modal } from "react-native";
+import { useExerciseUnits } from "../../hooks/useExerciseUnits";
+import { convertWeight } from "../../lib/units";
 import { useSettings } from "../../hooks/useSettings";
 import { useThemeColors } from "../../hooks/useThemeColors";
 import { useWorkoutTitleSuggestion } from "../../hooks/useWorkoutTitleSuggestion";
@@ -21,9 +23,10 @@ export default function WorkoutSummary({
   onSave,
   onCancel,
 }: WorkoutSummaryProps) {
-  const { formatWeight, getDisplayUnit, settings } = useSettings();
+  const { getDisplayUnit, settings } = useSettings();
   const colors = useThemeColors();
   const unit = getDisplayUnit();
+  const { getUnit } = useExerciseUnits(unit);
   const suggestedTitle = useWorkoutTitleSuggestion();
   const [name, setName] = useState(workout.name ?? "");
   const [gymLocation, setGymLocation] = useState(workout.gymLocation ?? "");
@@ -54,8 +57,12 @@ export default function WorkoutSummary({
   const { exercises, totalSets, totalReps, totalVolume } = summarizeWorkout(
     // Same as Finish: a timer still going is logged with its time so far.
     withTimersStopped(workout.exercises, Date.now()),
-    (s) => `${s.reps}x${formatWeight(s.weight ?? 0, s.weightUnit)}`,
+    (s, e) => {
+      const display = getUnit(e.exerciseId, e.profileId);
+      return `${s.reps}x${convertWeight(s.weight ?? 0, s.weightUnit, display)} ${display}`;
+    },
     speedUnitSetting(settings.speedUnit),
+    unit,
   );
   const duration = Math.round((Date.now() - new Date(workout.startTime).getTime()) / 60000);
 

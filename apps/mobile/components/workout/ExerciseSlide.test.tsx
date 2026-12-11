@@ -30,6 +30,7 @@ mock.module("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView
 mock.module("../../hooks/useThemeColors", () => ({ useThemeColors: () => ({}) }));
 let settings: Record<string, unknown> = {};
 let mode = "editing";
+let canonicalWrites = false;
 const HISTORY: SetSuggestion = { reps: 6, weight: 220, weightUnit: "kg" };
 const LEFT_HISTORY: SetSuggestion = { reps: 5, weight: 100, weightUnit: "kg" };
 let suggestionFor = (_setNumber: number, side?: "L" | "R", _warmup?: boolean): SetSuggestion =>
@@ -38,7 +39,7 @@ let warmupCount = 0;
 let target: number | null = null;
 let previous: StoredSet[] = [];
 mock.module("../../hooks/useSettings", () => ({
-  useSettings: () => ({ settings, getDisplayUnit: () => "kg" }),
+  useSettings: () => ({ settings, getDisplayUnit: () => settings.displayUnit ?? "kg" }),
 }));
 mock.module("../../hooks/usePreviousSets", () => ({
   usePreviousSets: () => ({
@@ -98,7 +99,13 @@ mock.module("../../hooks/useWorkoutActions", () => ({
     updateSet: (_exerciseId: string, setId: string, updates: Partial<StoredSet>) =>
       updateExercise({
         ...exercise,
-        sets: exercise.sets.map((set) => (set.id === setId ? { ...set, ...updates } : set)),
+        sets: exercise.sets.map((set) =>
+          set.id === setId
+            ? canonicalWrites
+              ? canonicalWeightUpdate(set, updates)
+              : { ...set, ...updates }
+            : set,
+        ),
       }),
     addSet: (_exerciseId: string, weightUnit: string, reps?: number, weight?: number) =>
       updateExercise({
@@ -134,6 +141,7 @@ mock.module("../../hooks/useWorkoutActions", () => ({
   }),
 }));
 
+const { canonicalWeightUpdate } = await import("../../lib/workout-mutations");
 const { default: ExerciseSlide } = await import("./ExerciseSlide");
 const { TextInput } = await import("react-native");
 
@@ -173,12 +181,71 @@ afterEach(async () => {
   if (renderer) await act(() => renderer.unmount());
   trimTrailingEmptySets.mockClear();
   settings = {};
+  canonicalWrites = false;
   mode = "editing";
   target = null;
   previous = [];
   warmupCount = 0;
   suggestionFor = (_setNumber, side) => (side === "L" ? LEFT_HISTORY : HISTORY);
   profiles = [];
+  const { setExerciseUnit } = await import("../../services/storage");
+  setExerciseUnit("exercise", "kg-profile", null);
+});
+
+describe("exercise unit override", () => {
+  test("pound entry survives canonical storage without losing fractional plates", async () => {
+    settings = { displayUnit: "lbs" };
+    canonicalWrites = true;
+    await renderSets([makeSet("work")]);
+    await enter(0, "weight", "12.25");
+    expect(exercise.sets[0].weightUnit).toBe("kg");
+    expect(exercise.sets[0].weight).toBeCloseTo(12.25 * 0.45359237, 6);
+    await act(() => input(0, "weight").props.onBlur());
+    expect(input(0, "weight").props.value).toBe("12.25");
+  });
+  test("kg barbell increment changes the entered load by a plate-sized step", async () => {
+    await renderSets([makeSet("work", { reps: 6, weight: 90 })], false, "barbell");
+    const step = renderer.root.findAll(
+      (n) => typeof n.type === "string" && n.props.testID === "weight-step-work",
+    )[0];
+    await act(() => step.props.onPress());
+    expect(exercise.sets[0]).toMatchObject({ weight: 95, weightUnit: "kg" });
+  });
+  test("menu switches legacy pounds to kg without rewriting logged weights", async () => {
+    settings = { displayUnit: "lbs" };
+    canonicalWrites = true;
+    suggestionFor = () => ({ reps: 6, weight: 198, weightUnit: "lbs" });
+    profiles = [{ id: "kg-profile", name: "Broadway KG" }];
+    await renderSets(
+      [
+        makeSet("logged", { reps: 6, weight: 176, weightUnit: "lbs" }),
+        makeSet("empty", { weightUnit: "lbs" }),
+      ],
+      false,
+      "barbell",
+    );
+    await act(() => setExerciseState({ ...exercise, profileId: "kg-profile" }));
+    const menu = renderer.root.findAll(
+      (n) => typeof n.type === "string" && n.props.testID === "exercise-menu",
+    )[0];
+    expect(input(0, "weight").props.value).toBe("176");
+    expect(menu).toBeDefined();
+    await act(() => menu.props.onPress());
+    const kg = renderer.root.findAll(
+      (n) => typeof n.type === "string" && n.props.testID === "weight-unit-kg",
+    )[0];
+    expect(kg).toBeDefined();
+    await act(() => kg.props.onPress());
+    expect(exercise.sets[0]).toMatchObject({ weight: 176, weightUnit: "lbs" });
+    expect(input(0, "weight").props.value).toBe("79.83");
+    expect(input(1, "weight").props.placeholder).toBe("89.8");
+    await enter(1, "weight", "90");
+    expect(exercise.sets[1]).toMatchObject({ weight: 90, weightUnit: "kg" });
+    await act(() => setExerciseState({ ...exercise, profileId: "other-profile" }));
+    expect(input(0, "weight").props.value).toBe("176");
+    await act(() => setExerciseState({ ...exercise, profileId: "kg-profile" }));
+    expect(input(1, "weight").props.value).toBe("90");
+  });
 });
 
 describe("profile names", () => {

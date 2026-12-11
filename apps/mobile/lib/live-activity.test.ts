@@ -227,3 +227,8 @@ test("chest press counts today's working rows in the Lock Screen denominator", (
   });
   expect(state.setLabel).toBe("Set 2/3");
 });
+
+test("Live Activity uses the active exercise profile's unit", () => {
+  const w = workout([set(6, 198), set()]);
+  expect(liveStateFor(w, 0, { ...deps(2), unitFor: () => "kg" }).detail).toContain("89.8 kg");
+});

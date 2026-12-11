@@ -8,6 +8,7 @@ import {
   type StoredWorkoutExercise,
 } from "../services/storage";
 import { convertRow, fromRows, isRowEmpty, rowSets, toRows, type SideMode } from "./set-rows";
+import { weightInKg } from "./units";
 import { hasTimer } from "./timed";
 
 // isUnilateral now only means "has sided sets"; keep it in step with the rows.
@@ -109,11 +110,12 @@ export function addSetMutation(
   const newSet: StoredSet = {
     id: generateId(),
     reps,
-    weight,
-    weightUnit,
+    weight: weight == null ? weight : weightInKg(weight, weightUnit),
+    weightUnit: "kg",
     createdAt: new Date().toISOString(),
     side,
-    bodyweight,
+    bodyweight:
+      bodyweight == null ? undefined : weightInKg(bodyweight, getSettings().displayUnit ?? "kg"),
     ...(autoAdded ? { autoAdded } : {}),
     ...extra,
   };
@@ -140,11 +142,12 @@ export function addUnilateralPairMutation(
   const rightSet: StoredSet = {
     id: generateId(),
     reps,
-    weight,
-    weightUnit,
+    weight: weight == null ? weight : weightInKg(weight, weightUnit),
+    weightUnit: "kg",
     createdAt: new Date().toISOString(),
     side: "R",
-    bodyweight,
+    bodyweight:
+      bodyweight == null ? undefined : weightInKg(bodyweight, getSettings().displayUnit ?? "kg"),
     ...(layout ? { layout } : {}),
     ...auto,
   };
@@ -152,11 +155,12 @@ export function addUnilateralPairMutation(
   const leftSet: StoredSet = {
     id: generateId(),
     reps,
-    weight,
-    weightUnit,
+    weight: weight == null ? weight : weightInKg(weight, weightUnit),
+    weightUnit: "kg",
     createdAt: new Date().toISOString(),
     side: "L",
-    bodyweight,
+    bodyweight:
+      bodyweight == null ? undefined : weightInKg(bodyweight, getSettings().displayUnit ?? "kg"),
     ...(layout ? { layout } : {}),
     ...auto,
   };
@@ -166,6 +170,18 @@ export function addUnilateralPairMutation(
     exercises: workout.exercises.map((e) =>
       e.exerciseId === exerciseId ? withSets(e, [...e.sets, rightSet, leftSet]) : e,
     ),
+  };
+}
+
+export function canonicalWeightUpdate(set: StoredSet, updates: Partial<StoredSet>): StoredSet {
+  if (!("weight" in updates)) return { ...set, ...updates };
+  const unit = updates.weightUnit ?? set.weightUnit;
+  return {
+    ...set,
+    ...updates,
+    weight: updates.weight == null ? updates.weight : weightInKg(updates.weight, unit),
+    weightUnit: "kg",
+    ...(set.bodyweight != null ? { bodyweight: weightInKg(set.bodyweight, set.weightUnit) } : {}),
   };
 }
 
@@ -181,7 +197,7 @@ export function updateSetMutation(
       e.exerciseId === exerciseId
         ? {
             ...e,
-            sets: e.sets.map((s) => (s.id === setId ? { ...s, ...updates } : s)),
+            sets: e.sets.map((s) => (s.id === setId ? canonicalWeightUpdate(s, updates) : s)),
           }
         : e,
     ),

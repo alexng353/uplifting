@@ -62,3 +62,15 @@ describe("sets he added himself survive leaving a field", () => {
     expect(rows.map((r) => (r.kind === "bilateral" ? r.set.id : ""))).toEqual(["a", "b", "auto1"]);
   });
 });
+
+test("new weight edits store kg while untouched legacy sets stay unchanged", async () => {
+  const { updateSetMutation, addSetMutation } = await import("./workout-mutations");
+  const original = workout([set("old", { reps: 6, weight: 176 }), set("new")]);
+  const changed = updateSetMutation(original, "ex", "new", { weight: 198, weightUnit: "lbs" });
+  expect(changed.exercises[0].sets[0]).toEqual(original.exercises[0].sets[0]);
+  expect(changed.exercises[0].sets[1].weightUnit).toBe("kg");
+  expect(changed.exercises[0].sets[1].weight).toBeCloseTo(89.8113, 3);
+  const added = addSetMutation(original, "ex", "lbs", 6, 198).exercises[0].sets.at(-1)!;
+  expect(added.weightUnit).toBe("kg");
+  expect(added.weight).toBeCloseTo(89.8113, 3);
+});
