@@ -1,0 +1,1 @@
+ALTER TABLE "user_sets" ADD COLUMN "set_position" integer;

@@ -203,7 +203,13 @@ export const workoutRoutes = new Elysia({ prefix: "/workouts" })
       .select()
       .from(userSets)
       .where(eq(userSets.workoutId, params.workoutId))
-      .orderBy(asc(userSets.position), asc(userSets.createdAt));
+      .orderBy(
+        asc(userSets.position),
+        desc(userSets.isWarmup),
+        asc(userSets.setPosition),
+        asc(userSets.createdAt),
+        asc(userSets.id),
+      );
 
     // Group sets by (exercise_id, profile_id)
     const groupMap = new Map<
@@ -323,13 +329,19 @@ export const workoutRoutes = new Elysia({ prefix: "/workouts" })
           }
 
           // An app build older than timed/warmup sets sends neither field. Keep what those
-          // columns held for the same set (same exercise, profile, place, reps and weight),
+          // columns held for the same set (exercise, profile, timestamp and values),
           // or one edit on an old build would erase them. Newer builds always send is_warmup.
           const before = await tx
             .select()
             .from(userSets)
             .where(eq(userSets.workoutId, params.workoutId))
-            .orderBy(asc(userSets.position), asc(userSets.createdAt));
+            .orderBy(
+              asc(userSets.position),
+              desc(userSets.isWarmup),
+              asc(userSets.setPosition),
+              asc(userSets.createdAt),
+              asc(userSets.id),
+            );
           const oldGroups = new Map<string, (typeof before)[number][]>();
           for (const s of before) {
             const key = `${s.exerciseId}|${s.profileId ?? ""}`;
@@ -341,18 +353,28 @@ export const workoutRoutes = new Elysia({ prefix: "/workouts" })
 
           // 3. Insert new sets. `position` is the exercise's index in the
           // submitted order, so reordering exercises in the editor persists
-          // (display order is by position, then createdAt within an exercise).
+          // (setPosition preserves the submitted rows independently of creation time).
           for (const [position, exercise] of body.exercises!.entries()) {
             const old = oldGroups.get(`${exercise.exercise_id}|${exercise.profile_id ?? ""}`) ?? [];
             for (const [i, s] of exercise.sets.entries()) {
-              const prev = old[i];
+              const sameValues = (row: (typeof old)[number]) =>
+                Number(row.reps) === s.reps &&
+                Number(row.weight) === s.weight &&
+                row.weightUnit === s.weight_unit &&
+                (row.side ?? undefined) === (s.side ?? undefined);
+              // Old editors can submit a cached pre-fix order. Match the set, not its slot.
+              const matches = s.created_at
+                ? old.filter(
+                    (row) =>
+                      row.createdAt.getTime() === Date.parse(s.created_at!) && sameValues(row),
+                  )
+                : [];
+              const prev = s.created_at ? (matches.length === 1 ? matches[0] : undefined) : old[i];
               const kept =
                 s.is_warmup === undefined &&
                 s.duration_seconds === undefined &&
                 prev &&
-                Number(prev.reps) === s.reps &&
-                Number(prev.weight) === s.weight &&
-                (prev.side ?? undefined) === (s.side ?? undefined)
+                sameValues(prev)
                   ? {
                       durationSeconds: prev.durationSeconds,
                       speed: prev.speed,
@@ -376,6 +398,7 @@ export const workoutRoutes = new Elysia({ prefix: "/workouts" })
                 ...timedValues(s),
                 ...kept,
                 position,
+                setPosition: i,
                 createdAt: s.created_at ? new Date(s.created_at) : new Date(),
               });
             }
@@ -389,7 +412,13 @@ export const workoutRoutes = new Elysia({ prefix: "/workouts" })
           .select()
           .from(userSets)
           .where(eq(userSets.workoutId, params.workoutId))
-          .orderBy(asc(userSets.position), asc(userSets.createdAt));
+          .orderBy(
+            asc(userSets.position),
+            desc(userSets.isWarmup),
+            asc(userSets.setPosition),
+            asc(userSets.createdAt),
+            asc(userSets.id),
+          );
 
         const groupMap = new Map<
           string,

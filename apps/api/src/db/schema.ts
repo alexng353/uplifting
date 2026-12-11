@@ -189,8 +189,9 @@ export const userSets = pgTable("user_sets", {
   // Order index of this set's exercise within its workout (all sets of the
   // same exercise+profile in a workout share it). Authoritative for exercise
   // display order, so reordering persists independently of createdAt. Sets
-  // within a group still order by createdAt.
+  // within a group use setPosition; null is a legacy row with creation-time ordering.
   position: integer().notNull().default(0),
+  setPosition: integer("set_position"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
