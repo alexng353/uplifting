@@ -827,6 +827,50 @@ describe("set weight entry", () => {
     expect(exercise.sets[row].weight).toBe(20.5);
   });
 
+  test("copy fills the first empty working set from its displayed suggestion", async () => {
+    canonicalWrites = true;
+    suggestionFor = () => ({ reps: 8, weight: 176, weightUnit: "lbs" });
+    await renderSets([makeSet("first", { weightUnit: "lbs" }), makeSet("second")]);
+    const hintedWeight = input(0, "weight").props.placeholder;
+    await act(() => renderer.root.findByProps({ name: "copy-outline" }).parent!.props.onPress());
+    expect(exercise.sets).toHaveLength(2);
+    expect(exercise.sets[0]).toMatchObject({ reps: 8, weight: 79.8, weightUnit: "kg" });
+    expect(input(0, "weight").props.value).toBe(hintedWeight);
+    expect(exercise.sets[1].reps).toBeUndefined();
+    expect(exercise.sets[1].weight).toBeUndefined();
+  });
+
+  test("copy fills the first warmup rather than a later working set", async () => {
+    warmupCount = 1;
+    suggestionFor = (_number, _side, warmup) => ({
+      reps: warmup ? 6 : 8,
+      weight: warmup ? 20 : 80,
+      weightUnit: "kg",
+    });
+    await renderSets([makeSet("warmup"), makeSet("work")]);
+    await act(() => renderer.root.findByProps({ name: "copy-outline" }).parent!.props.onPress());
+    expect(exercise.sets).toHaveLength(2);
+    expect(exercise.sets[0]).toMatchObject({ reps: 6, weight: 20 });
+    expect(exercise.sets[1].weight).toBeUndefined();
+  });
+
+  test("copy does not invent a first set when no suggestion exists", async () => {
+    suggestionFor = () => ({ reps: null, weight: null, weightUnit: null });
+    await renderSets([makeSet("first"), makeSet("second")]);
+    const before = exercise.sets;
+    await act(() => renderer.root.findByProps({ name: "copy-outline" }).parent!.props.onPress());
+    expect(exercise.sets).toEqual(before);
+  });
+
+  test("one entered field keeps the existing copy-to-last-row behavior", async () => {
+    await renderSets([makeSet("first", { reps: 9 }), makeSet("second")]);
+    await act(() => renderer.root.findByProps({ name: "copy-outline" }).parent!.props.onPress());
+    expect(exercise.sets).toHaveLength(2);
+    expect(exercise.sets[0]).toMatchObject({ reps: 9 });
+    expect(exercise.sets[0].weight).toBeUndefined();
+    expect(exercise.sets[1].reps).toBe(9);
+  });
+
   test("copy fills a trailing empty row from the last filled set", async () => {
     await renderSets([
       makeSet("1", { reps: 6, weight: 100 }),

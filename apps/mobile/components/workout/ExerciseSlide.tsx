@@ -878,7 +878,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
    * handleUpdateSet so auto-add behaves as if it was typed.
    */
   const handleMakeReal = useCallback(
-    (rowIndex: number): boolean => {
+    (rowIndex: number, suggestionUnit?: string): boolean => {
       const row = rows[rowIndex];
       if (!row || !isRowEmpty(row)) return false;
       if (timed && row.kind === "bilateral") {
@@ -928,10 +928,11 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
         // A unilateral row shows R's suggestion, or L's when R has none; fill the same.
         let suggestion = suggest(side);
         if (combined && suggestion.reps == null) suggestion = suggest("L");
-        const accepted = acceptValues(set, suggestion, isBodyweight);
+        const unit = suggestionUnit ?? set.weightUnit;
+        const accepted = acceptValues({ ...set, weightUnit: unit }, suggestion, isBodyweight);
         const values = accepted.canAccept ? accepted.updates : fromSource(set, side);
         return values
-          ? { ...values, ...(values.weight != null ? { weightUnit: set.weightUnit } : {}) }
+          ? { ...values, ...(values.weight != null ? { weightUnit: unit } : {}) }
           : null;
       };
       if (row.kind === "bilateral") {
@@ -968,6 +969,14 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
       rowNumbers,
     ],
   );
+
+  const handleCopySet = useCallback(() => {
+    if (rows.every(isRowEmpty)) {
+      handleMakeReal(0, displayUnit);
+      return;
+    }
+    handleDuplicateLastSet();
+  }, [rows, displayUnit, handleMakeReal, handleDuplicateLastSet]);
 
   // A timed set with no history for its number suggests the logged set above it.
   const timedSuggestion = (rowIndex: number, s: SetSuggestion): SetSuggestion => {
@@ -1373,7 +1382,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
           <Ionicons name="add" size={22} color={colors.accentIcon} />
         </Pressable>
         <Pressable
-          onPress={handleDuplicateLastSet}
+          onPress={handleCopySet}
           disabled={!canDuplicate}
           className="h-10 w-10 items-center justify-center rounded-full border border-zinc-400 active:bg-zinc-50 dark:active:bg-zinc-800"
           style={{ opacity: canDuplicate ? 1 : 0.3 }}
