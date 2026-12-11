@@ -119,3 +119,21 @@ describe("inferRepRange", () => {
     });
   });
 });
+
+test("personal best compares mixed-unit history in the chosen display unit", async () => {
+  const progression = await import("./progression");
+  expect(progression.personalBest).toBeDefined();
+  expect(
+    progression.personalBest(
+      [
+        {
+          sets: [
+            { reps: 6, weight: 198, weight_unit: "lbs" },
+            { reps: 6, weight: 90, weight_unit: "kg" },
+          ],
+        },
+      ],
+      "kg",
+    ),
+  ).toEqual({ reps: 6, weight: 90 });
+});

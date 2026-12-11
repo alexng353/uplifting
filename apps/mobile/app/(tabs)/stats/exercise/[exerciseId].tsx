@@ -1,5 +1,13 @@
-import { useMemo, useState } from "react";
-import { View, Text, ScrollView, Pressable, ActivityIndicator, Platform } from "react-native";
+import { memo, useCallback, useMemo, useState } from "react";
+import {
+  View,
+  Text,
+  ScrollView,
+  FlatList,
+  Pressable,
+  ActivityIndicator,
+  Platform,
+} from "react-native";
 import { matchFont } from "@shopify/react-native-skia";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -11,6 +19,9 @@ import { useExerciseHistory } from "../../../../hooks/useExerciseHistory";
 import { useSettings } from "../../../../hooks/useSettings";
 import { useThemeColors } from "../../../../hooks/useThemeColors";
 import { api, unwrap } from "../../../../lib/api";
+import { personalBest } from "../../../../lib/progression";
+import { useExerciseUnits } from "../../../../hooks/useExerciseUnits";
+import { useExerciseProfiles } from "../../../../hooks/useExerciseProfiles";
 import { convertWeight } from "../../../../services/storage";
 import { formatTimedSet, speedUnitSetting, timedFromServer } from "../../../../lib/timed";
 import {
@@ -41,17 +52,60 @@ const TIME_RANGES: { key: TimeRange; label: string }[] = [
   { key: "all", label: "All" },
 ];
 
+type ProfileOption = { id?: string; name: string };
+const profileKey = (profile: ProfileOption) => profile.id ?? "all";
+const ProfileChip = memo(function ProfileChip({
+  profile,
+  selected,
+  onSelect,
+}: {
+  profile: ProfileOption;
+  selected: boolean;
+  onSelect: (id: string | undefined) => void;
+}) {
+  const select = useCallback(() => onSelect(profile.id), [onSelect, profile.id]);
+  const accessibilityState = useMemo(() => ({ selected }), [selected]);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={accessibilityState}
+      onPress={select}
+      className={`mr-2 min-h-11 justify-center rounded-lg px-3 ${selected ? "bg-ember-500" : "bg-zinc-200 dark:bg-zinc-800"}`}
+    >
+      <Text className="dark:text-zinc-100">{profile.name}</Text>
+    </Pressable>
+  );
+});
+
 export default function ExerciseHistoryScreen() {
-  const { exerciseId } = useLocalSearchParams<{ exerciseId: string }>();
+  const { exerciseId, profileId: initialProfile } = useLocalSearchParams<{
+    exerciseId: string;
+    profileId?: string;
+  }>();
+  const [profileId, setProfileId] = useState<string | undefined>(initialProfile);
+  const { data: profiles } = useExerciseProfiles(exerciseId!);
+  const profileOptions = useMemo(
+    () => [{ id: undefined, name: "All profiles" }, ...(profiles ?? [])],
+    [profiles],
+  );
+  const renderProfile = useCallback(
+    ({ item }: { item: ProfileOption }) => (
+      <ProfileChip profile={item} selected={item.id === profileId} onSelect={setProfileId} />
+    ),
+    [profileId],
+  );
   const router = useRouter();
   const colors = useThemeColors();
   const [timeRange, setTimeRange] = useState<TimeRange>("6");
   const { getDisplayUnit, settings } = useSettings();
-  const unit = getDisplayUnit();
+  const { getUnit } = useExerciseUnits(getDisplayUnit());
+  const unit = getUnit(exerciseId!, profileId);
   const speedUnit = speedUnitSetting(settings.speedUnit);
 
   const months = timeRange === "all" ? null : Number.parseInt(timeRange, 10);
-  const { data: history, isLoading } = useExerciseHistory(exerciseId!, months);
+  const { data: history, isLoading } = useExerciseHistory(exerciseId!, months, profileId);
+
+  const { data: allHistory } = useExerciseHistory(exerciseId!, null, profileId);
 
   // Fetch exercise name
   const { data: exercise } = useQuery({
@@ -103,6 +157,7 @@ export default function ExerciseHistoryScreen() {
           ),
     [shownHistory, unit, isTimed],
   );
+  const best = personalBest(filterByMode(allHistory?.history ?? [], mode), unit);
   const spanMs =
     chartData.length > 1 ? chartData[chartData.length - 1].dateMs - chartData[0].dateMs : 0;
 
@@ -136,6 +191,17 @@ export default function ExerciseHistoryScreen() {
         </Text>
       </View>
 
+      {(profiles?.length ?? 0) > 0 && (
+        <View className="mx-4 mb-3">
+          <FlatList
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            data={profileOptions}
+            keyExtractor={profileKey}
+            renderItem={renderProfile}
+          />
+        </View>
+      )}
       {/* Time range segmented control */}
       <View className="mx-4 mb-3 flex-row rounded-xl bg-zinc-100 dark:bg-zinc-800 p-1">
         {TIME_RANGES.map((tr) => {
@@ -216,6 +282,16 @@ export default function ExerciseHistoryScreen() {
             </View>
           )}
 
+          {!isTimed && best && (
+            <View className="mx-4 mb-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 p-3">
+              <Text className="text-sm text-zinc-500">
+                Personal best · {mode === "side" ? "per side" : "bilateral"}
+              </Text>
+              <Text className="text-lg font-semibold dark:text-zinc-100">
+                {best.reps} × {best.weight} {unit}
+              </Text>
+            </View>
+          )}
           {/* Weight progression chart */}
           {chartData.length >= 2 && (
             <View className="mx-4 mb-3 rounded-xl bg-zinc-100 dark:bg-zinc-900 p-3">

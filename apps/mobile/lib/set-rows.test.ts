@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { StoredSet } from "../services/storage";
-import { convertRow, fromRows, rowMode, toRows } from "./set-rows";
+import { convertRow, rowSets, fromRows, rowMode, toRows } from "./set-rows";
 
 const set = (id: string, side?: "L" | "R", reps?: number, layout?: "combined"): StoredSet => ({
   id,
@@ -60,4 +60,32 @@ test("switching a row keeps its values where they map", () => {
   );
   expect(back).toMatchObject({ kind: "bilateral", set: { id: "b", reps: 8, weight: 40 } });
   expect((back as any).set.side).toBeUndefined();
+});
+
+test("combining mixed-unit sides copies the weight together with its unit", () => {
+  const right = {
+    id: "r",
+    reps: 6,
+    weight: 40,
+    weightUnit: "kg",
+    createdAt: "",
+    side: "R" as const,
+  };
+  const left = {
+    id: "l",
+    reps: 6,
+    weight: 88,
+    weightUnit: "lbs",
+    createdAt: "",
+    side: "L" as const,
+  };
+  const row = convertRow(
+    { kind: "sided", layout: "split", right, left },
+    "unilateral",
+    () => "new",
+  );
+  expect(rowSets(row).map((s) => [s.weight, s.weightUnit])).toEqual([
+    [40, "kg"],
+    [40, "kg"],
+  ]);
 });

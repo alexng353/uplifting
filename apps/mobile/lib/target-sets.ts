@@ -78,6 +78,7 @@ export function targetSetCount(
 export interface HistoryCountSet {
   reps: number;
   weight: number | string;
+  weight_unit?: string | null;
   side?: string | null;
   is_warmup?: boolean;
 }
@@ -98,7 +99,7 @@ export function setCountsFromHistory(
       id: String(i),
       reps: Number(s.reps),
       weight: Number(s.weight),
-      weightUnit: "kg",
+      weightUnit: s.weight_unit ?? "kg",
       createdAt: "",
       side: (s.side as "L" | "R" | null) ?? undefined,
       ...(s.is_warmup ? { warmup: true } : {}),

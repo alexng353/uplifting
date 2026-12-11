@@ -9,6 +9,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSettings } from "../../../../hooks/useSettings";
 import { useThemeColors } from "../../../../hooks/useThemeColors";
 import { api, unwrap } from "../../../../lib/api";
+import { useExerciseUnits } from "../../../../hooks/useExerciseUnits";
 import { convertWeight } from "../../../../services/storage";
 import { toRows } from "../../../../lib/set-rows";
 
@@ -18,6 +19,7 @@ export default function WorkoutDetailScreen() {
   const colors = useThemeColors();
   const { formatWeight, getDisplayUnit, settings } = useSettings();
   const unit = getDisplayUnit();
+  const { getUnit } = useExerciseUnits(unit);
   const speedUnit = speedUnitSetting(settings.speedUnit);
 
   // Fetch workout with sets
@@ -92,7 +94,9 @@ export default function WorkoutDetailScreen() {
         group.sets.reduce((sum: number, s: any) => {
           const weight = Number.parseFloat(s.weight);
           const bw = isBw && s.bodyweight ? Number.parseFloat(s.bodyweight) : 0;
-          return sum + s.reps * (weight + bw);
+          return (
+            sum + s.reps * convertWeight(weight + bw, s.weight_unit ?? s.weightUnit ?? "kg", unit)
+          );
         }, 0)
       );
     }, 0);
@@ -103,6 +107,7 @@ export default function WorkoutDetailScreen() {
   };
 
   const formatSetDisplay = (group: any): string => {
+    const unit = getUnit(group.exercise_id, group.profile_id);
     const ex = exerciseMap.get(group.exercise_id);
     const isBw = ex?.exercise_type === "Bodyweight";
 

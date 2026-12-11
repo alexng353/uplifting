@@ -59,6 +59,7 @@ export const STORAGE_KEYS = {
   GYM_CHECKINS_USER: "gym_checkins_user",
   SET_COUNTS: "set_counts",
   SIDE_DEFAULTS: "side_defaults",
+  EXERCISE_UNITS: "exercise_weight_units",
   DAY_TYPES: "day_types",
   HEALTH_PROMPTED: "apple_health_prompted",
   HEALTH_STATS: "apple_health_stats",
@@ -629,4 +630,35 @@ export function getDayTypes(): import("../lib/day-types").DayType[] | null {
 
 export function setDayTypes(days: import("../lib/day-types").DayType[]): void {
   setJSON(STORAGE_KEYS.DAY_TYPES, days);
+}
+
+// Device-local preferences, like side defaults; server settings refreshes cannot overwrite them.
+const unitListeners = new Set<() => void>();
+let unitVersion = 0;
+export const getExerciseUnitVersion = () => unitVersion;
+export function subscribeExerciseUnits(listener: () => void): () => void {
+  unitListeners.add(listener);
+  return () => {
+    unitListeners.delete(listener);
+  };
+}
+export function getExerciseUnit(
+  exerciseId: string,
+  profileId?: string | null,
+): "kg" | "lbs" | null {
+  const values = getJSON<Record<string, "kg" | "lbs">>(STORAGE_KEYS.EXERCISE_UNITS) ?? {};
+  return values[JSON.stringify([exerciseId, profileId ?? null])] ?? null;
+}
+export function setExerciseUnit(
+  exerciseId: string,
+  profileId: string | null | undefined,
+  unit: "kg" | "lbs" | null,
+): void {
+  const values = getJSON<Record<string, "kg" | "lbs">>(STORAGE_KEYS.EXERCISE_UNITS) ?? {};
+  const key = JSON.stringify([exerciseId, profileId ?? null]);
+  if (unit == null) delete values[key];
+  else values[key] = unit;
+  setJSON(STORAGE_KEYS.EXERCISE_UNITS, values);
+  unitVersion++;
+  for (const listener of unitListeners) listener();
 }

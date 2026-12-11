@@ -4,6 +4,7 @@ import { getActiveSlide, subscribeActiveSlide } from "../lib/active-slide";
 import { upliftingLive } from "../modules/uplifting-live";
 import { clearRest, getRest, subscribeRest } from "../services/rest-timer";
 import { getPreviousSetSuggestion } from "../lib/previous-sets";
+import { useExerciseUnits } from "./useExerciseUnits";
 import { useSettings } from "./useSettings";
 import { supersetGroups, useWorkout } from "./useWorkout";
 import { inferDayTitle } from "../lib/day-types";
@@ -41,6 +42,7 @@ export function useLiveActivity(): void {
   useEffect(() => subscribeSetCounts(() => setCountsVersion((v) => v + 1)), []);
   const { getDisplayUnit, settings } = useSettings();
   const unit = getDisplayUnit();
+  const { getUnit, version: unitsVersion } = useExerciseUnits(unit);
   const speedUnit = speedUnitSetting(settings.speedUnit);
   const [rest, setRest] = useState(getRest);
 
@@ -72,6 +74,7 @@ export function useLiveActivity(): void {
       suggestion: (exerciseId, profileId, setNumber) =>
         getPreviousSetSuggestion(previous, exerciseId, profileId, setNumber),
       unit,
+      unitFor: (e) => getUnit(e.exerciseId, e.profileId),
       speedUnit,
       rest,
       now: Date.now(),
@@ -81,5 +84,15 @@ export function useLiveActivity(): void {
       rowKinds: (e) => warmupKinds(e, previousFor(previous, e.exerciseId, e.profileId)),
     });
     live.startOrUpdateActivity(workout.id, Date.parse(workout.startTime), state).catch(() => {});
-  }, [workout, workoutId, activeIndex, rest, unit, speedUnit, countsVersion]);
+  }, [
+    workout,
+    workoutId,
+    activeIndex,
+    rest,
+    unit,
+    speedUnit,
+    countsVersion,
+    unitsVersion,
+    getUnit,
+  ]);
 }

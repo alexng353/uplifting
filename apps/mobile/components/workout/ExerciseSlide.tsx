@@ -41,7 +41,8 @@ import {
   type SideMode,
   type SetRow as RowModel,
 } from "../../lib/set-rows";
-import { convertWeight } from "../../lib/units";
+import { useExerciseUnits } from "../../hooks/useExerciseUnits";
+import { convertWeight, nextWeight, weightStep } from "../../lib/units";
 import { useOptionalWorkout, supersetGroups } from "../../hooks/useWorkout";
 import { warmupKinds } from "../../lib/warmup-apply";
 import type { StoredSet, StoredWorkoutExercise } from "../../services/storage";
@@ -338,7 +339,8 @@ function SetNumberInput({
 }
 
 function SetRow({
-  set,
+  set: storedSet,
+  exerciseType,
   setNumber,
   sideLabel,
   exerciseId,
@@ -365,6 +367,7 @@ function SetRow({
   /** His rep range for this exercise, for the arrows (lib/progression). */
   repRange?: RepRange;
   set: StoredSet;
+  exerciseType?: string;
   setNumber: number;
   sideLabel?: "R" | "L";
   exerciseId: string;
@@ -386,6 +389,14 @@ function SetRow({
   /** Fills a ghost row; false when there was nothing to fill it with. */
   onMakeReal?: () => boolean;
 }) {
+  const set = {
+    ...storedSet,
+    weight:
+      storedSet.weight == null
+        ? undefined
+        : convertWeight(storedSet.weight, storedSet.weightUnit, displayUnit, 2),
+    weightUnit: displayUnit,
+  };
   const colors = useThemeColors();
   const repsRef = useRef<TextInput | null>(null);
   const { updates, canAccept, isFilled, suggestedReps, suggestedWeight } = acceptValues(
@@ -476,6 +487,7 @@ function SetRow({
           onChangeValue={(weight) =>
             updateSet(exerciseId, set.id, {
               weight,
+              weightUnit: displayUnit,
             })
           }
           className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 text-center font-semibold dark:text-zinc-100"
@@ -483,7 +495,24 @@ function SetRow({
           selectTextOnFocus
         />
       </View>
-      <Text className="w-8 text-xs text-zinc-400 dark:text-zinc-500">{displayUnit}</Text>
+      <View className="w-12 items-center">
+        <Text className="text-xs text-zinc-400 dark:text-zinc-500">{displayUnit}</Text>
+        <Pressable
+          testID={`weight-step-${set.id}`}
+          accessibilityRole="button"
+          accessibilityLabel={`Increase weight by ${weightStep(displayUnit, exerciseType)} ${displayUnit}`}
+          onPress={() =>
+            updateSet(exerciseId, set.id, {
+              weight: nextWeight(set.weight ?? suggestedWeight, displayUnit, exerciseType),
+              weightUnit: displayUnit,
+            })
+          }
+          className="min-h-11 justify-center"
+          hitSlop={4}
+        >
+          <Text className="text-xs text-ember-500">+{weightStep(displayUnit, exerciseType)}</Text>
+        </Pressable>
+      </View>
       <AcceptButton
         setNumber={setNumber}
         isFilled={isFilled}
@@ -492,7 +521,11 @@ function SetRow({
         canAccept={canAccept || (!!ghost && !!onMakeReal)}
         label={`Use last time's ${suggestedReps} reps at ${suggestedWeight} ${displayUnit}`}
         onPress={() => {
-          if (canAccept) updateSet(exerciseId, set.id, updates);
+          if (canAccept)
+            updateSet(exerciseId, set.id, {
+              ...updates,
+              ...(updates.weight != null ? { weightUnit: displayUnit } : {}),
+            });
           else if (ghost && onMakeReal) onMakeReal();
         }}
         // Warmups aren't measured against last time's working sets.
@@ -571,7 +604,8 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
     setShowNoteModal(false);
   }, [noteMutation, exercise.exerciseId, noteDraft]);
 
-  const displayUnit = getDisplayUnit();
+  const { getUnit, getOverride, setUnit } = useExerciseUnits(getDisplayUnit());
+  const displayUnit = getUnit(exercise.exerciseId, exercise.profileId);
   // His rep range for the arrows, read off this exercise's history (lib/progression).
   const repRange = useMemo(
     () => inferRepRange(historyData?.history ?? [], displayUnit),
@@ -789,6 +823,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
     const valuesOf = (set: StoredSet) => ({
       reps: set.reps ?? DEFAULT_REPS,
       weight: set.weight ?? DEFAULT_WEIGHT,
+      weightUnit: set.weightUnit,
     });
 
     // A trailing empty row (e.g. auto-added) gets the copy instead of a new row below it.
@@ -894,7 +929,10 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
         let suggestion = suggest(side);
         if (combined && suggestion.reps == null) suggestion = suggest("L");
         const accepted = acceptValues(set, suggestion, isBodyweight);
-        return accepted.canAccept ? accepted.updates : fromSource(set, side);
+        const values = accepted.canAccept ? accepted.updates : fromSource(set, side);
+        return values
+          ? { ...values, ...(values.weight != null ? { weightUnit: set.weightUnit } : {}) }
+          : null;
       };
       if (row.kind === "bilateral") {
         const updates = fill(row.set, undefined);
@@ -1004,18 +1042,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
     [exercise.exerciseId, baseName, changeExerciseProfile, recordProfileUsage],
   );
 
-  const hasProfiles = profiles.length > 0;
-
-  // The menu icon is always tappable: with profiles it opens the picker,
-  // without any it jumps straight to creating the first one.
-  const handleOpenProfileMenu = useCallback(() => {
-    if (hasProfiles) {
-      setShowProfileModal(true);
-    } else {
-      setNewProfileName("");
-      setShowCreateProfileModal(true);
-    }
-  }, [hasProfiles]);
+  const handleOpenProfileMenu = useCallback(() => setShowProfileModal(true), []);
 
   const handleOpenProfileCreator = useCallback(() => {
     setNewProfileName("");
@@ -1084,6 +1111,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
       {/* Header */}
       <View className="mb-2">
         <Pressable
+          testID="exercise-menu"
           onPress={handleOpenProfileMenu}
           hitSlop={8}
           className="flex-row items-center gap-1.5 active:opacity-60"
@@ -1240,6 +1268,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
             const common = {
               setNumber,
               exerciseId: exercise.exerciseId,
+              exerciseType: exercise.exerciseType,
               displayUnit,
               updateSet: handleUpdateSet,
               onBlur: handleSetBlur,
@@ -1381,6 +1410,29 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
               </Text>
             </Pressable>
           </View>
+          {!timed && (
+            <View className="px-4 py-3">
+              <Text className="mb-2 text-sm font-medium dark:text-zinc-100">
+                Weight unit · {currentProfileName ?? "Default profile"}
+              </Text>
+              <View className="flex-row gap-2">
+                {([null, "kg", "lbs"] as const).map((option) => (
+                  <Pressable
+                    key={option ?? "default"}
+                    testID={`weight-unit-${option ?? "default"}`}
+                    accessibilityRole="radio"
+                    accessibilityState={{
+                      selected: getOverride(exercise.exerciseId, exercise.profileId) === option,
+                    }}
+                    onPress={() => setUnit(exercise.exerciseId, exercise.profileId, option)}
+                    className={`min-h-11 flex-1 items-center justify-center rounded-lg ${getOverride(exercise.exerciseId, exercise.profileId) === option ? "bg-ember-500" : "bg-zinc-200 dark:bg-zinc-800"}`}
+                  >
+                    <Text className="font-medium dark:text-zinc-100">{option ?? "Default"}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
           <FlatList
             data={[
               { id: undefined, name: "Default (no profile)" },

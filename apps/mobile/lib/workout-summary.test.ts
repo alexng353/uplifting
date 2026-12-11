@@ -60,3 +60,19 @@ test("a unilateral row is one set and counts both sides' volume", () => {
   expect(stats.totalSets).toBe(2);
   expect(stats.totalVolume).toBe(3 * 300);
 });
+
+test("mixed legacy pounds and canonical kg sum in one display unit", () => {
+  const stats = summarizeWorkout(
+    [
+      {
+        exerciseId: "x",
+        exerciseName: "RDL",
+        sets: [{ ...set(1, 100), weightUnit: "kg" }, set(1, 220.462)],
+      },
+    ],
+    fmt,
+    "km/h",
+    "kg",
+  );
+  expect(stats.totalVolume).toBeCloseTo(200, 1);
+});

@@ -129,3 +129,18 @@ export function inferRepRange(
   const min = Number.isFinite(lowest) ? Math.min(fallback.min, lowest) : fallback.min;
   return { min, max: Math.max(min, fallback.max) };
 }
+
+/** Heaviest working set, compared after unit conversion; reps break equal-load ties. */
+export function personalBest(
+  history: readonly { sets: readonly HistoryRangeSet[] }[],
+  unit: string,
+): LiftValues | null {
+  let best: LiftValues | null = null;
+  for (const s of history.flatMap((session) => session.sets)) {
+    if (s.is_warmup || s.duration_seconds != null || !(s.reps > 0)) continue;
+    const weight = convertWeight(Number(s.weight), s.weight_unit ?? "kg", unit);
+    if (!best || weight > best.weight || (weight === best.weight && s.reps > best.reps))
+      best = { reps: s.reps, weight };
+  }
+  return best;
+}

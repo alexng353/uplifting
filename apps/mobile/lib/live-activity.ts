@@ -44,6 +44,7 @@ export interface LiveStateDeps {
     setNumber: number,
   ) => SetSuggestion;
   unit: string;
+  unitFor?: (exercise: StoredWorkoutExercise) => string;
   /** Treadmill speed is shown in this unit (Settings -> Speed Unit). */
   speedUnit: SpeedUnit;
   rest: RestWindow | null;
@@ -167,6 +168,7 @@ function singleState(
     return { exercise: "Workout", setLabel: "Add an exercise", detail: "", ...rest };
   }
 
+  const unit = deps.unitFor?.(exercise) ?? deps.unit;
   const rows = toRows(exercise.sets);
   const doneRows = rows.filter((row) => rowSets(row).every(isSetDone));
   const nextIndex = rows.findIndex((row) => !rowSets(row).every(isSetDone));
@@ -184,15 +186,15 @@ function singleState(
 
   const parts: string[] = [];
   const lastRow = doneRows.at(-1);
-  const last = lastRow ? rowLift(rowSets(lastRow), deps.unit, deps.speedUnit) : null;
+  const last = lastRow ? rowLift(rowSets(lastRow), unit, deps.speedUnit) : null;
   if (last) parts.push(`Last ${last}`);
   if (!allDone) {
     const s = deps.suggestion(exercise.exerciseId, exercise.profileId, setNumber);
     if (s.durationSeconds != null) {
       parts.push(`Target ${formatTimedSet(s, deps.speedUnit)}`);
     } else if (s.reps != null) {
-      const w = convertWeight(s.weight ?? 0, s.weightUnit ?? deps.unit, deps.unit);
-      parts.push(`Target ${lift(s.reps, w, deps.unit)}`);
+      const w = convertWeight(s.weight ?? 0, s.weightUnit ?? unit, unit);
+      parts.push(`Target ${lift(s.reps, w, unit)}`);
     }
   }
 

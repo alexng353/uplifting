@@ -75,3 +75,18 @@ test("history counts leave out warmups, flagged or by the 80% line", async () =>
     ]),
   ).toEqual([2, 2, 2]);
 });
+
+test("mixed-unit history keeps the working-set count after a unit switch", async () => {
+  const { setCountsFromHistory } = await import("./target-sets");
+  expect(
+    setCountsFromHistory([
+      {
+        sets: [
+          { reps: 6, weight: 132, weight_unit: "lbs" },
+          { reps: 6, weight: 90, weight_unit: "kg" },
+          { reps: 6, weight: 90, weight_unit: "kg" },
+        ],
+      },
+    ]),
+  ).toEqual([2]);
+});

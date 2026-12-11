@@ -1,4 +1,5 @@
 import type { StoredSet, StoredWorkoutExercise } from "../services/storage";
+import { convertWeight } from "./units";
 import { rowSets, toRows } from "./set-rows";
 import { formatTimedSet, isTimedSet, type SpeedUnit } from "./timed";
 
@@ -28,10 +29,15 @@ export interface WorkoutSummaryStats {
  * numbers match what is saved and synced. Reps and volume count both sides of a pair.
  */
 export function summarizeWorkout(
-  exercises: Pick<StoredWorkoutExercise, "exerciseId" | "exerciseName" | "sets">[],
-  format: (set: StoredSet) => string,
+  exercises: Pick<StoredWorkoutExercise, "exerciseId" | "exerciseName" | "profileId" | "sets">[],
+  format: (
+    set: StoredSet,
+    exercise: Pick<StoredWorkoutExercise, "exerciseId" | "profileId">,
+  ) => string,
   speedUnit: SpeedUnit = "km/h",
+  volumeUnit?: string,
 ): WorkoutSummaryStats {
+  const unit = volumeUnit ?? exercises[0]?.sets[0]?.weightUnit ?? "kg";
   let totalReps = 0;
   let totalVolume = 0;
   const out: SummaryExercise[] = [];
@@ -43,19 +49,23 @@ export function summarizeWorkout(
       for (const s of logged) {
         if (isTimedSet(s)) continue;
         totalReps += s.reps ?? 0;
-        totalVolume += (s.reps ?? 0) * (s.weight ?? 0);
+        totalVolume += (s.reps ?? 0) * convertWeight(s.weight ?? 0, s.weightUnit, unit);
       }
       if (row.kind === "bilateral") {
-        labels.push(isTimedSet(row.set) ? formatTimedSet(row.set, speedUnit) : format(row.set));
+        labels.push(
+          isTimedSet(row.set) ? formatTimedSet(row.set, speedUnit) : format(row.set, exercise),
+        );
         continue;
       }
       const right = row.right && isLoggedSet(row.right) ? row.right : undefined;
       const left = row.left && isLoggedSet(row.left) ? row.left : undefined;
-      if (right && left && format(right) === format(left)) {
-        labels.push(`${format(right)} L/R`);
+      if (right && left && format(right, exercise) === format(left, exercise)) {
+        labels.push(`${format(right, exercise)} L/R`);
       } else {
         labels.push(
-          [right && `R ${format(right)}`, left && `L ${format(left)}`].filter(Boolean).join(" · "),
+          [right && `R ${format(right, exercise)}`, left && `L ${format(left, exercise)}`]
+            .filter(Boolean)
+            .join(" · "),
         );
       }
     }
