@@ -731,22 +731,29 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
     [exercise.exerciseId, addSet, addUnilateralPair],
   );
 
-  // Ticking a light first set can make it a warmup (lib/warmup), and with it the
-  // exercise lost a working set (Alex, Dec 7, preacher curl: 3 working rows became w1
-  // and 2). Each row the classifier turns from working to warmup gets an empty row back
-  // at the end. A long-press is his own call (the row carries a flag) and adds nothing.
+  // Reclassification may need a next working row, but typing may already have
+  // appended one. Reuse any empty row instead of creating a second ghost.
   const lastKinds = useRef<Map<string, WarmupKind> | null>(null);
   useEffect(() => {
     const keyOf = (row: RowModel) => rowSets(row)[0]?.id ?? "";
     const before = lastKinds.current;
     lastKinds.current = new Map(rows.map((row, i) => [keyOf(row), kinds[i]]));
-    if (!before || mode !== "live") return;
-    rows.forEach((row, i) => {
-      const automatic = rowSets(row).every((s) => s.warmup == null);
-      if (kinds[i] === "warmup" && before.get(keyOf(row)) === "working" && automatic) {
-        addRow(rowMode(row), rowSets(row)[0]?.weightUnit ?? displayUnit);
-      }
-    });
+    if (!before || mode !== "live" || rows.some(isRowEmpty)) return;
+    const converted = rows.find(
+      (row, i) =>
+        kinds[i] === "warmup" &&
+        before.get(keyOf(row)) === "working" &&
+        rowSets(row).every((s) => s.warmup == null),
+    );
+    if (converted) {
+      addRow(
+        rowMode(converted),
+        rowSets(converted)[0]?.weightUnit ?? displayUnit,
+        undefined,
+        undefined,
+        true,
+      );
+    }
   }, [rows, kinds, mode, addRow, displayUnit]);
 
   const handleAddSet = useCallback(() => {

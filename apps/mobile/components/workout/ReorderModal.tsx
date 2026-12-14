@@ -18,6 +18,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useThemeColors } from "../../hooks/useThemeColors";
 import { useWorkoutActions } from "../../hooks/useWorkoutActions";
 import { lightTap, pickUpTap, selectionTick } from "../../lib/haptics";
+import { isRowEmpty, toRows } from "../../lib/set-rows";
 import { moveItem, slotFor } from "../../lib/reorder";
 import type { StoredWorkoutExercise } from "../../services/storage";
 
@@ -104,7 +105,13 @@ function DraggableRow({
     };
   });
 
-  const sets = exercise.sets.length;
+  const enteredRows = toRows(exercise.sets).filter((row) => !isRowEmpty(row));
+  const bilateral = enteredRows.filter((row) => row.kind === "bilateral").length;
+  const unilateral = enteredRows.length - bilateral;
+  const setLabel = [
+    ...(bilateral > 0 || unilateral === 0 ? [`${bilateral} set${bilateral === 1 ? "" : "s"}`] : []),
+    ...(unilateral > 0 ? [`${unilateral} unilateral`] : []),
+  ].join(" · ");
   return (
     <Animated.View
       style={[
@@ -140,9 +147,7 @@ function DraggableRow({
           <Text numberOfLines={1} className="text-base font-medium dark:text-zinc-100">
             {exercise.exerciseName}
           </Text>
-          <Text className="text-sm text-zinc-400 dark:text-zinc-500">
-            {sets} set{sets !== 1 ? "s" : ""}
-          </Text>
+          <Text className="text-sm text-zinc-400 dark:text-zinc-500">{setLabel}</Text>
         </View>
         <GestureDetector gesture={pan}>
           <View
