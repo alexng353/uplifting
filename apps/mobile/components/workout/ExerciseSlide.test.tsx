@@ -729,6 +729,59 @@ describe("Dec 10 pending warmup labels", () => {
   });
 });
 
+describe("automatic warmup and trailing ghosts", () => {
+  test("multiple reclassifications add just one next row when no ghost exists", async () => {
+    mode = "live";
+    previous = [makeSet("previous", { reps: 6, weight: 100 })];
+    await renderSets(
+      [
+        makeSet("first", { reps: 6, weight: 90 }),
+        makeSet("second", { reps: 6, weight: 95 }),
+        makeSet("third", { weight: 150 }),
+      ],
+      false,
+      "machine",
+    );
+    await enter(2, "reps", "6");
+    const host = (id: string) =>
+      renderer.root.findAll((n) => typeof n.type === "string" && n.props.testID === id);
+    expect(host("warmup-set")).toHaveLength(2);
+    expect(host("ghost-row")).toHaveLength(1);
+    expect(exercise.sets).toHaveLength(4);
+  });
+
+  test.each([false, true])(
+    "typing a heavier set leaves one ghost (unilateral=%s)",
+    async (unilateral) => {
+      mode = "live";
+      settings = { autoAddSet: true };
+      previous = [
+        makeSet("previous", {
+          reps: 6,
+          weight: 100,
+          ...(unilateral ? { side: "R" as const } : {}),
+        }),
+      ];
+      const initial = unilateral
+        ? [
+            makeSet("R", { side: "R", layout: "combined", reps: 6, weight: 80 }),
+            makeSet("L", { side: "L", layout: "combined", reps: 6, weight: 80 }),
+            makeSet("Rg", { side: "R", layout: "combined" }),
+            makeSet("Lg", { side: "L", layout: "combined" }),
+          ]
+        : [makeSet("first", { reps: 6, weight: 80 }), makeSet("ghost")];
+      await renderSets(initial, unilateral, "machine");
+      await enter(1, "weight", "100");
+      await enter(1, "reps", "6");
+      const host = (id: string) =>
+        renderer.root.findAll((n) => typeof n.type === "string" && n.props.testID === id);
+      expect(host("warmup-set")).toHaveLength(1);
+      expect(host("set-row")).toHaveLength(2);
+      expect(host("ghost-row")).toHaveLength(1);
+    },
+  );
+});
+
 describe("warmup sets", () => {
   const labels = () =>
     renderer.root
@@ -766,9 +819,9 @@ describe("warmup sets", () => {
     expect(labels()).toEqual([]);
   });
 
-  // Alex, Dec 7, machine preacher curl (Uni): three working rows, 6x25 suggested for
-  // the first. Ticking it made it w1 and left only two working rows.
-  test("ticking a set that turns into a warmup keeps the working row count", async () => {
+  // Preallocated rows remain available; reclassifying a warmup must not add
+  // another ghost on top of them (Alex, Dec 14).
+  test("ticking an automatic warmup reuses the planned empty working rows", async () => {
     mode = "live";
     settings = { autoAddSet: true, autoRemoveEmptySet: true };
     previous = [
@@ -794,11 +847,11 @@ describe("warmup sets", () => {
 
     await act(() => acceptButton(0).props.onPress());
     expect(labels()).toEqual(["w1"]);
-    expect(rowCount() - labels().length).toBe(3);
+    expect(rowCount() - labels().length).toBe(2);
     // The next tick is a real working set: no further rows.
     await act(() => acceptButton(1).props.onPress());
     expect(labels()).toEqual(["w1"]);
-    expect(rowCount() - labels().length).toBe(3);
+    expect(rowCount() - labels().length).toBe(2);
   });
 
   test("long-pressing a row into a warmup is his call and adds no row", async () => {
