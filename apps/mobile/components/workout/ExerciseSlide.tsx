@@ -528,10 +528,11 @@ function SetRow({
             });
           else if (ghost && onMakeReal) onMakeReal();
         }}
-        // Warmups aren't measured against last time's working sets.
+        // Warmups aren't measured against last time's working sets. Pass storedSet so
+        // compareSet sees each side's original unit for cross-unit rounding tolerance.
         result={
           isFilled && warmupLabel == null
-            ? compareSet(set, suggestion, set.weightUnit, repRange)
+            ? compareSet(storedSet, suggestion, displayUnit, repRange)
             : null
         }
       />

@@ -1,4 +1,4 @@
-import { convertWeight } from "./units";
+import { weightInKg } from "./units";
 import { compareProgress, DEFAULT_REP_RANGE, type RepRange } from "./progression";
 
 export { estimatedOneRepMax } from "./progression";
@@ -24,11 +24,23 @@ export function compareSet(
   range: RepRange = DEFAULT_REP_RANGE,
 ): SetResult | null {
   if (done.reps == null || suggested.reps == null) return null;
-  const weight = convertWeight(suggested.weight ?? 0, suggested.weightUnit ?? unit, unit);
+  const doneUnit = done.weightUnit ?? unit;
+  const suggestedUnit = suggested.weightUnit ?? unit;
+  // New sets are stored in canonical kg even when entered in lbs (canonicalWeightUpdate),
+  // so a kg-stored done set compared against a legacy lbs suggestion while viewing in lbs
+  // is still a same-unit lbs comparison.
+  const sameUnit = doneUnit === suggestedUnit || (doneUnit === "kg" && unit === suggestedUnit);
+  const doneWeight =
+    doneUnit === suggestedUnit ? (done.weight ?? 0) : weightInKg(done.weight ?? 0, doneUnit);
+  const suggestedWeight =
+    doneUnit === suggestedUnit
+      ? (suggested.weight ?? 0)
+      : weightInKg(suggested.weight ?? 0, suggestedUnit);
   return compareProgress(
-    { reps: done.reps, weight: done.weight ?? 0 },
-    { reps: suggested.reps, weight },
+    { reps: done.reps, weight: doneWeight },
+    { reps: suggested.reps, weight: suggestedWeight },
     range,
+    { sameUnit },
   );
 }
 
