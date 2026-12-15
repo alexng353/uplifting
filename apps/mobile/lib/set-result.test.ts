@@ -8,10 +8,29 @@ test("less weight is up only when the extra reps beat last time's estimated 1RM"
   expect(compareSet({ reps: 6, weight: 220 }, { reps: 6, weight: 220 }, "lbs")).toBe("same");
 });
 
-test("a small difference counts as same, and units convert", () => {
-  expect(compareSet({ reps: 6, weight: 221 }, { reps: 6, weight: 220 }, "lbs")).toBe("same");
+test("same-unit micro-jumps count, while cross-unit rounding counts as same", () => {
+  expect(compareSet({ reps: 6, weight: 221 }, { reps: 6, weight: 220 }, "lbs")).toBe("above");
   expect(
     compareSet({ reps: 5, weight: 100 }, { reps: 5, weight: 220, weightUnit: "lbs" }, "kg"),
+  ).toBe("same");
+  expect(
+    compareSet({ reps: 5, weight: 220 }, { reps: 5, weight: 100, weightUnit: "kg" }, "lbs"),
+  ).toBe("same");
+  // Canonical kg storage of 262.5 lbs against a legacy 260 lbs suggestion while viewing in lbs.
+  expect(
+    compareSet(
+      { reps: 5, weight: 262.5 * 0.45359237, weightUnit: "kg" },
+      { reps: 6, weight: 260, weightUnit: "lbs" },
+      "lbs",
+    ),
+  ).toBe("same");
+  // Accepting 70 kg displayed as 154.3 lbs rounds to 69.989 kg; still counts as same.
+  expect(
+    compareSet(
+      { reps: 6, weight: 154.3 * 0.45359237, weightUnit: "kg" },
+      { reps: 6, weight: 70, weightUnit: "kg" },
+      "lbs",
+    ),
   ).toBe("same");
 });
 
@@ -28,9 +47,14 @@ test("a two-sided row shows its worse side", () => {
   expect(worseResult([null, null])).toBeNull();
 });
 
-describe("weights within 1.5% are the same weight", () => {
-  const vs100 = (weight: number) =>
-    compareSet({ reps: 10, weight }, { reps: 10, weight: 100, weightUnit: "lbs" }, "lbs");
+describe("weight comparison across same-unit jumps and cross-unit rounding", () => {
+  // 100 lbs in kg is ~45.3592 kg; cross-unit compares allow 1.5% rounding tolerance.
+  const kgVs100Lbs = (weightKg: number) =>
+    compareSet(
+      { reps: 10, weight: weightKg, weightUnit: "kg" },
+      { reps: 10, weight: 100, weightUnit: "lbs" },
+      "kg",
+    );
 
   // Was "same" under the e1RM rule; double progression calls more weight in range up.
   test("Alek: 450x6 after 440x7 is up, not down", () => {
@@ -39,14 +63,44 @@ describe("weights within 1.5% are the same weight", () => {
     ).toBe("above");
   });
 
-  test("within 1.5% either way is the same", () => {
-    expect(vs100(98.6)).toBe("same");
-    expect(vs100(101.4)).toBe("same");
+  test("Alek: 262.5x5 after 260x6 is same (yellow), not down (red)", () => {
+    expect(
+      compareSet({ reps: 5, weight: 262.5 }, { reps: 6, weight: 260, weightUnit: "lbs" }, "lbs"),
+    ).toBe("same");
   });
 
-  test("outside 1.5% is up or down", () => {
-    expect(vs100(98.4)).toBe("below");
-    expect(vs100(101.6)).toBe("above");
+  test("heavy same-unit increments (+2.5 lbs, +5 lbs, +1.25 kg, +0.5 kg) are not swallowed", () => {
+    expect(
+      compareSet({ reps: 6, weight: 262.5 }, { reps: 6, weight: 260, weightUnit: "lbs" }, "lbs"),
+    ).toBe("above");
+    expect(
+      compareSet({ reps: 6, weight: 340 }, { reps: 7, weight: 335, weightUnit: "lbs" }, "lbs"),
+    ).toBe("above");
+    expect(
+      compareSet({ reps: 6, weight: 101.25 }, { reps: 7, weight: 100, weightUnit: "kg" }, "kg"),
+    ).toBe("above");
+    expect(
+      compareSet({ reps: 5, weight: 80.5 }, { reps: 6, weight: 80, weightUnit: "kg" }, "kg"),
+    ).toBe("same");
+  });
+
+  test("genuine over-jumps still show below", () => {
+    expect(
+      compareSet({ reps: 1, weight: 250 }, { reps: 8, weight: 200, weightUnit: "lbs" }, "lbs"),
+    ).toBe("below");
+    expect(
+      compareSet({ reps: 2, weight: 250 }, { reps: 6, weight: 225, weightUnit: "lbs" }, "lbs"),
+    ).toBe("below");
+  });
+
+  test("cross-unit within 1.5% either way is the same", () => {
+    expect(kgVs100Lbs(44.75)).toBe("same");
+    expect(kgVs100Lbs(46.0)).toBe("same");
+  });
+
+  test("cross-unit outside 1.5% is up or down", () => {
+    expect(kgVs100Lbs(44.5)).toBe("below");
+    expect(kgVs100Lbs(46.2)).toBe("above");
   });
 });
 

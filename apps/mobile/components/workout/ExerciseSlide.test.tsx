@@ -1040,3 +1040,50 @@ describe("set rep entry", () => {
     }
   });
 });
+
+describe("progression arrows", () => {
+  test("Alek's 262.5 x 5 after legacy 260 x 6 lbs shows same (not below) with canonical writes", async () => {
+    settings = { displayUnit: "lbs" };
+    canonicalWrites = true;
+    suggestionFor = () => ({ reps: 6, weight: 260, weightUnit: "lbs" });
+    await renderSets([makeSet("1", { weightUnit: "lbs" })]);
+    await enter(0, "reps", "5");
+    await enter(0, "weight", "262.5");
+    const accept = renderer.root.findByProps({ testID: "accept-suggestion" });
+    expect(accept.props.accessibilityLabel).toBe("Set 1 filled, same as last time");
+  });
+
+  test("Alek's 262.5 x 5 after canonical 260 x 6 lbs shows same (not below)", async () => {
+    settings = { displayUnit: "lbs" };
+    canonicalWrites = true;
+    suggestionFor = () => ({ reps: 6, weight: 260 * 0.45359237, weightUnit: "kg" });
+    await renderSets([makeSet("1", { weightUnit: "kg" })]);
+    await enter(0, "reps", "5");
+    await enter(0, "weight", "262.5");
+    const accept = renderer.root.findByProps({ testID: "accept-suggestion" });
+    expect(accept.props.accessibilityLabel).toBe("Set 1 filled, same as last time");
+  });
+
+  test("100 kg after legacy 220 lbs counts as same when viewing in kg", async () => {
+    settings = { displayUnit: "kg" };
+    canonicalWrites = true;
+    suggestionFor = () => ({ reps: 5, weight: 220, weightUnit: "lbs" });
+    await renderSets([makeSet("1", { weightUnit: "kg" })]);
+    await enter(0, "reps", "5");
+    await enter(0, "weight", "100");
+    const accept = renderer.root.findByProps({ testID: "accept-suggestion" });
+    expect(accept.props.accessibilityLabel).toBe("Set 1 filled, same as last time");
+  });
+
+  test("accepting a converted 70 kg suggestion in lbs mode shows same (not below)", async () => {
+    settings = { displayUnit: "lbs" };
+    canonicalWrites = true;
+    suggestionFor = () => ({ reps: 6, weight: 70, weightUnit: "kg" });
+    await renderSets([makeSet("1", { weightUnit: "kg" })]);
+    const accept = renderer.root.findByProps({ testID: "accept-suggestion" });
+    await act(() => accept.props.onPress());
+    expect(
+      renderer.root.findByProps({ testID: "accept-suggestion" }).props.accessibilityLabel,
+    ).toBe("Set 1 filled, same as last time");
+  });
+});
