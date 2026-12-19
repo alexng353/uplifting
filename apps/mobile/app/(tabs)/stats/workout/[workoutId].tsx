@@ -187,10 +187,9 @@ export default function WorkoutDetailScreen() {
               <ActivityIndicator color="#F2894B" />
             ) : (
               <Ionicons
-                name="arrow-up-outline"
+                name="share-outline"
                 size={23}
                 color={loadingNames ? colors.chevron : "#F2894B"}
-                style={{ transform: [{ rotate: "45deg" }] }}
               />
             )}
           </Pressable>
