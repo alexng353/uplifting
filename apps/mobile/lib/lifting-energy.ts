@@ -11,6 +11,8 @@ export interface BodyMeasurements {
   hipCm?: number;
   chestCm?: number;
   calfCm?: number;
+  neckCm?: number;
+  thighCm?: number;
   bicepCm?: number;
 }
 

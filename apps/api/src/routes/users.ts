@@ -159,6 +159,8 @@ export const userRoutes = new Elysia({ prefix: "/users" })
             hipCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 400 })),
             chestCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 400 })),
             calfCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 200 })),
+            neckCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 200 })),
+            thighCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 200 })),
             bicepCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 200 })),
           }),
         ),

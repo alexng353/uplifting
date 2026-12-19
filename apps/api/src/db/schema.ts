@@ -249,6 +249,8 @@ export const userSettings = pgTable("user_settings", {
     hipCm?: number;
     chestCm?: number;
     calfCm?: number;
+    neckCm?: number;
+    thighCm?: number;
     bicepCm?: number;
     leanMassKg?: number;
   }>(),

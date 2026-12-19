@@ -14,7 +14,9 @@ const fields = [
   ["hipCm", "Hip", 400],
   ["chestCm", "Chest", 400],
   ["calfCm", "Calf", 200],
-  ["bicepCm", "Bicep", 200],
+  ["neckCm", "Neck", 200],
+  ["thighCm", "Thigh", 200],
+  ["bicepCm", "Arm (bicep)", 200],
 ] as const;
 
 export function BodySettings({ settings }: { settings: StoredSettings }) {

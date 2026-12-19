@@ -83,6 +83,8 @@ describe.skipIf(!socket)("workout history", () => {
       hipCm: 95,
       chestCm: 110,
       calfCm: 40,
+      neckCm: 39.5,
+      thighCm: 61.5,
       bicepCm: 38,
     };
     await request("/users/settings", "PUT", { body_measurements: measurements });
