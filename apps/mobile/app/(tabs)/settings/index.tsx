@@ -670,9 +670,13 @@ export default function SettingsScreen() {
         {currentUser?.is_admin && (
           <>
             <SectionHeader>Administration</SectionHeader>
-            <View className="bg-white dark:bg-zinc-800 rounded-xl overflow-hidden">
+            <View className="overflow-hidden rounded-xl mx-4">
               <SettingsRow onPress={() => router.push("/(tabs)/settings/exercise-agent")} last>
-                <Text className="text-base dark:text-zinc-100">Exercise drafts</Text>
+                <View className="flex-row items-center gap-3">
+                  <Ionicons name="document-text" size={20} color={colors.accentIcon} />
+                  <Text className="text-base dark:text-zinc-100">Exercise drafts</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.chevron} />
               </SettingsRow>
             </View>
           </>
