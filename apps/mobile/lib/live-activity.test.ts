@@ -1,3 +1,4 @@
+import { getPreviousSetSuggestion, lastWarmupCount } from "./previous-sets";
 import { expect, test } from "bun:test";
 import { readFileSync } from "fs";
 import { join } from "path";
@@ -231,4 +232,76 @@ test("chest press counts today's working rows in the Lock Screen denominator", (
 test("Live Activity uses the active exercise profile's unit", () => {
   const w = workout([set(6, 198), set()]);
   expect(liveStateFor(w, 0, { ...deps(2), unitFor: () => "kg" }).detail).toContain("89.8 kg");
+});
+
+test("Plate Loaded Standing Leg Curl Machine uses the Uni row, not the 6×60 bilateral history", () => {
+  const pair = (reps?: number, weight?: number) => [
+    set(reps, weight, "R", "combined"),
+    set(reps, weight, "L", "combined"),
+  ];
+  const history = [set(6, 60), ...pair(8, 45), ...pair(6, 50), ...pair(6, 50)];
+  const previous = { curl_default: history };
+  const w = workout([...pair(undefined, 45), ...pair(undefined, 50), ...pair()]);
+  Object.assign(w.exercises[0], {
+    exerciseId: "curl",
+    exerciseName: "Plate Loaded Standing Leg Curl Machine",
+    exerciseType: "plate_loaded_machine",
+  });
+  const state = () =>
+    liveStateFor(w, 0, {
+      ...deps(2),
+      rowKinds: (e) => warmupKinds(e, history),
+      suggestion: (id, p, n, side, opts) =>
+        getPreviousSetSuggestion(previous, id, p, n, side, opts),
+      getWarmupCount: (id, p, side) => lastWarmupCount(previous, id, p, side),
+    });
+  expect(state()).toMatchObject({ setLabel: "Set 1/3", detail: "Target 8×45 lbs" });
+  w.exercises[0].sets.splice(0, 2, ...pair(8, 45));
+  expect(state()).toMatchObject({ setLabel: "Set 2/3", detail: "Last 8×45 lbs · Target 6×50 lbs" });
+  w.exercises[0].sets.splice(2, 2, ...pair(6, 50));
+  expect(state()).toMatchObject({ setLabel: "Set 3/3", detail: "Last 6×50 lbs · Target 6×50 lbs" });
+  w.exercises[0].sets = [set()];
+  expect(state().detail).toBe("Target 6×60 lbs");
+});
+
+test("Split respects each unfinished side and entered values in the profile unit", () => {
+  const w = workout([set(undefined, 45, "R"), set(7, undefined, "L")]);
+  const state = () =>
+    liveStateFor(w, 0, {
+      ...deps(2),
+      unitFor: () => "kg",
+      suggestion: (_id, _p, _n, side) => ({
+        reps: side === "R" ? 8 : 6,
+        weight: side === "R" ? 55 : 50,
+        weightUnit: "lbs",
+      }),
+    });
+  expect(state().detail).toBe("Target R 8×20.41 kg / L 7×22.7 kg");
+  w.exercises[0].sets[0].reps = 8;
+  expect(state().detail).toBe("Target L 7×22.7 kg");
+});
+
+test("Uni uses the visible L fallback and respects pending warmup slots", () => {
+  const pair = [
+    set(undefined, undefined, "R", "combined"),
+    set(undefined, undefined, "L", "combined"),
+  ];
+  const w = workout([
+    ...pair,
+    set(undefined, undefined, "R", "combined"),
+    set(undefined, undefined, "L", "combined"),
+  ]);
+  const state = () =>
+    liveStateFor(w, 0, {
+      ...deps(2),
+      rowKinds: (e) => warmupKinds(e, []),
+      getWarmupCount: () => 1,
+      suggestion: (_id, _p, n, side, opts) =>
+        side === "L" && n === 1
+          ? { reps: opts?.warmup ? 10 : 8, weight: opts?.warmup ? 25 : 45, weightUnit: "lbs" }
+          : { reps: null, weight: null, weightUnit: null },
+    });
+  expect(state()).toMatchObject({ setLabel: "Warmup 1", detail: "Target 10×25 lbs" });
+  for (const s of pair) Object.assign(s, { warmup: true, reps: 10, weight: 25 });
+  expect(state()).toMatchObject({ setLabel: "Set 1/2", detail: "Target 8×45 lbs" });
 });

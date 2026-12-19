@@ -3,7 +3,7 @@ import { liveStateFor } from "../lib/live-activity";
 import { getActiveSlide, subscribeActiveSlide } from "../lib/active-slide";
 import { upliftingLive } from "../modules/uplifting-live";
 import { clearRest, getRest, subscribeRest } from "../services/rest-timer";
-import { getPreviousSetSuggestion } from "../lib/previous-sets";
+import { getPreviousSetSuggestion, lastWarmupCount } from "../lib/previous-sets";
 import { useExerciseUnits } from "./useExerciseUnits";
 import { useSettings } from "./useSettings";
 import { supersetGroups, useWorkout } from "./useWorkout";
@@ -71,8 +71,8 @@ export function useLiveActivity(): void {
     const state = liveStateFor(workout, activeIndex, {
       targetSetCount: (exerciseId, profileId) =>
         targetSetCount(counts, previous, exerciseId, profileId),
-      suggestion: (exerciseId, profileId, setNumber) =>
-        getPreviousSetSuggestion(previous, exerciseId, profileId, setNumber),
+      suggestion: (...args) => getPreviousSetSuggestion(previous, ...args),
+      getWarmupCount: (...args) => lastWarmupCount(previous, ...args),
       unit,
       unitFor: (e) => getUnit(e.exerciseId, e.profileId),
       speedUnit,
