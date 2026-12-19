@@ -1,5 +1,11 @@
 import type { StoredSet, StoredWorkout, StoredWorkoutExercise } from "../services/storage";
-import type { SetSuggestion } from "./previous-sets";
+import {
+  displaySet,
+  acceptValues,
+  rowSuggestions,
+  type SuggestionLookup,
+  type WarmupLookup,
+} from "./row-suggestions";
 import { fromRows, rowSets, toRows } from "./set-rows";
 import { convertWeight } from "./units";
 import {
@@ -38,11 +44,8 @@ export interface RestWindow {
 
 export interface LiveStateDeps {
   targetSetCount: (exerciseId: string, profileId?: string) => number | null;
-  suggestion: (
-    exerciseId: string,
-    profileId: string | undefined,
-    setNumber: number,
-  ) => SetSuggestion;
+  suggestion: SuggestionLookup;
+  getWarmupCount?: WarmupLookup;
   unit: string;
   unitFor?: (exercise: StoredWorkoutExercise) => string;
   /** Treadmill speed is shown in this unit (Settings -> Speed Unit). */
@@ -128,14 +131,12 @@ export function liveStateFor(
     ...(deps.title ? { title: deps.title } : {}),
     ...setTimerState(full, deps.now),
   };
-  // Everything below counts working sets only; exercises keep their indexes.
-  const workout = workingOnly(full, deps);
-  const inner = { ...deps, rowKinds: undefined };
   // In a superset the Lock Screen points at the next exercise of the round and shows
   // every member's progress.
-  const active = exerciseFor(workout, activeIndex);
+  const active = exerciseFor(full, activeIndex);
   const group = active && deps.supersets?.find((g) => g.includes(active.exerciseId));
   if (group) {
+    const workout = workingOnly(full, deps);
     const doneRows = (id: string) => {
       const e = workout.exercises.find((x) => x.exerciseId === id);
       return e ? toRows(e.sets).filter((r) => rowSets(r).every(isSetDone)).length : 0;
@@ -145,13 +146,13 @@ export function liveStateFor(
     const fewest = Math.min(...order.map(doneRows));
     const nextId = order.find((id) => doneRows(id) === fewest)!;
     const nextIndex = workout.exercises.findIndex((e) => e.exerciseId === nextId);
-    const base = liveStateFor(workout, nextIndex, { ...inner, supersets: undefined });
+    const base = singleState(full, nextIndex, deps);
     const progress = supersetProgress(group, workout.exercises, (id) =>
       deps.targetSetCount(id, workout.exercises.find((e) => e.exerciseId === id)?.profileId),
     );
     return { ...base, setLabel: `Next · ${base.setLabel}`, superset: progress, ...titled };
   }
-  return { ...singleState(workout, activeIndex, inner), ...titled };
+  return { ...singleState(full, activeIndex, deps), ...titled };
 }
 
 function singleState(
@@ -170,32 +171,78 @@ function singleState(
 
   const unit = deps.unitFor?.(exercise) ?? deps.unit;
   const rows = toRows(exercise.sets);
-  const doneRows = rows.filter((row) => rowSets(row).every(isSetDone));
-  const nextIndex = rows.findIndex((row) => !rowSets(row).every(isSetDone));
-  // Every row done: the next set would be a new one.
-  const setNumber = (nextIndex === -1 ? rows.length : nextIndex) + 1;
+  const kinds = deps.rowKinds?.(exercise) ?? rows.map(() => "working" as const);
+  const { slotFor, suggestFor, rowsDone } = rowSuggestions(
+    exercise,
+    rows,
+    kinds,
+    deps.suggestion,
+    deps.getWarmupCount,
+  );
+  const slots = rows.map((row, i) => slotFor(i, row.kind === "sided" ? "R" : undefined));
+  const working = rows.filter((_, i) => !slots[i].warmup);
+  const doneRows = working.filter((row) => rowSets(row).every(isSetDone));
+  const nextIndex = rowsDone.indexOf(false);
+  const next = rows[nextIndex];
+  const slot = slots[nextIndex];
+  const setNumber = slot?.n ?? working.length + 1;
   const usualTarget = deps.targetSetCount(exercise.exerciseId, exercise.profileId);
   // Extra working rows belong to today's workout even when history usually stops earlier.
-  const target = usualTarget == null ? null : Math.max(usualTarget, rows.length);
+  const target = usualTarget == null ? null : Math.max(usualTarget, working.length);
   const allDone = target != null && doneRows.length >= target && nextIndex === -1;
-  const setLabel = allDone
-    ? `${doneRows.length}/${target} sets done`
-    : target != null
-      ? `Set ${setNumber}/${target}`
-      : `Set ${setNumber}`;
+  const setLabel = slot?.warmup
+    ? `Warmup ${slot.n}`
+    : allDone
+      ? `${doneRows.length}/${target} sets done`
+      : target != null
+        ? `Set ${setNumber}/${target}`
+        : `Set ${setNumber}`;
 
   const parts: string[] = [];
   const lastRow = doneRows.at(-1);
   const last = lastRow ? rowLift(rowSets(lastRow), unit, deps.speedUnit) : null;
   if (last) parts.push(`Last ${last}`);
   if (!allDone) {
-    const s = deps.suggestion(exercise.exerciseId, exercise.profileId, setNumber);
-    if (s.durationSeconds != null) {
-      parts.push(`Target ${formatTimedSet(s, deps.speedUnit)}`);
-    } else if (s.reps != null) {
-      const w = convertWeight(s.weight ?? 0, s.weightUnit ?? unit, unit);
-      parts.push(`Target ${lift(s.reps, w, unit)}`);
-    }
+    const targetFor = (set?: StoredSet, side?: "L" | "R", combined = false) => {
+      let s = next
+        ? suggestFor(nextIndex, side)
+        : deps.suggestion(exercise.exerciseId, exercise.profileId, setNumber, side);
+      if (combined && s.reps == null) s = suggestFor(nextIndex, "L");
+      if (s.durationSeconds != null) return formatTimedSet(s, deps.speedUnit);
+      if (!set)
+        return s.reps == null
+          ? null
+          : lift(s.reps, convertWeight(s.weight ?? 0, s.weightUnit ?? unit, unit), unit);
+      if (s.reps == null && s.weight == null && set.reps == null && set.weight == null) return null;
+      const shown = displaySet(set, unit);
+      const { suggestedReps, suggestedWeight } = acceptValues(
+        shown,
+        s,
+        exercise.exerciseType === "Bodyweight",
+      );
+      const reps = shown.reps ?? suggestedReps;
+      const weight = shown.weight ?? suggestedWeight;
+      return weight > 0 ? `${reps}×${weight} ${unit}` : `${reps} reps`;
+    };
+    let label: string | null;
+    if (next?.kind === "sided") {
+      if (next.layout === "combined" && next.right && next.left)
+        label = targetFor(next.right, "R", true);
+      else
+        label = rowSets(next)
+          .filter((s) => !isSetDone(s))
+          .map((s) => {
+            const value = targetFor(s, s.side);
+            return value ? `${s.side} ${value}` : null;
+          })
+          .filter(Boolean)
+          .join(" / ");
+    } else
+      label = targetFor(
+        next?.set,
+        next ? undefined : rows.at(-1)?.kind === "sided" ? "R" : undefined,
+      );
+    if (label) parts.push(`Target ${label}`);
   }
 
   return { exercise: exercise.exerciseName, setLabel, detail: parts.join(" · "), ...rest };

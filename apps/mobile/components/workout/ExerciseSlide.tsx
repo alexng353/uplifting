@@ -29,7 +29,14 @@ import { exerciseTitle, stripProfileSuffix, withoutPickerHint } from "../../lib/
 import { useExerciseNotes, useSetExerciseNote } from "../../hooks/useExerciseNotes";
 import { useGymProfileSuggestion } from "../../hooks/useGymProfileSuggestion";
 import { useSideDefault } from "../../hooks/useSideDefault";
-import { suggestionSlot, type SetSuggestion } from "../../lib/previous-sets";
+import {
+  displaySet,
+  acceptValues,
+  DEFAULT_REPS,
+  DEFAULT_WEIGHT,
+  rowSuggestions,
+} from "../../lib/row-suggestions";
+import { type SetSuggestion } from "../../lib/previous-sets";
 import {
   isRowEmpty,
   MODE_LABEL,
@@ -73,9 +80,6 @@ interface ExerciseSlideProps {
   exercise: StoredWorkoutExercise;
 }
 
-const DEFAULT_REPS = 10;
-const DEFAULT_WEIGHT = 20;
-
 const INPUT_HEIGHT = 40;
 const SIDE_BADGE_HEIGHT = 22;
 const ACCEPT_BUTTON_SIZE = 36;
@@ -83,28 +87,6 @@ const TARGET_RING_SIZE = 26;
 
 function isRowDone(set: StoredSet, isBodyweight?: boolean): boolean {
   return set.reps != null && (isBodyweight || set.weight != null);
-}
-
-/** What a row can copy from history, in its own unit; defaults stay hints. */
-function acceptValues(set: StoredSet, suggestion: SetSuggestion, isBodyweight?: boolean) {
-  const acceptReps = suggestion.reps ?? undefined;
-  const acceptWeight =
-    suggestion.weight != null
-      ? convertWeight(suggestion.weight, suggestion.weightUnit ?? set.weightUnit, set.weightUnit)
-      : isBodyweight && acceptReps != null
-        ? 0
-        : undefined;
-  // Fill only the empty fields so a value typed by hand is never overwritten.
-  const updates: Partial<StoredSet> = {};
-  if (set.reps == null && acceptReps != null) updates.reps = acceptReps;
-  if (set.weight == null && acceptWeight != null) updates.weight = acceptWeight;
-  return {
-    updates,
-    canAccept: Object.keys(updates).length > 0,
-    isFilled: set.reps != null && set.weight != null,
-    suggestedReps: acceptReps ?? DEFAULT_REPS,
-    suggestedWeight: acceptWeight ?? (isBodyweight ? 0 : DEFAULT_WEIGHT),
-  };
 }
 
 function SetNumberCell({
@@ -389,14 +371,7 @@ function SetRow({
   /** Fills a ghost row; false when there was nothing to fill it with. */
   onMakeReal?: () => boolean;
 }) {
-  const set = {
-    ...storedSet,
-    weight:
-      storedSet.weight == null
-        ? undefined
-        : convertWeight(storedSet.weight, storedSet.weightUnit, displayUnit, 2),
-    weightUnit: displayUnit,
-  };
+  const set = displaySet(storedSet, displayUnit);
   const colors = useThemeColors();
   const repsRef = useRef<TextInput | null>(null);
   const { updates, canAccept, isFilled, suggestedReps, suggestedWeight } = acceptValues(
@@ -628,23 +603,13 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
     [getPrevious, exercise.exerciseId, exercise.profileId],
   );
   const kinds = useMemo(() => warmupKinds(exercise, previousSets), [exercise, previousSets]);
-  const rowsDone = useMemo(
-    () =>
-      rows.map(
-        (r) => !isRowEmpty(r) && rowSets(r).every((s) => s.reps != null && s.weight != null),
-      ),
-    [rows],
+  const { rowsDone, slotFor, suggestFor } = rowSuggestions(
+    exercise,
+    rows,
+    kinds,
+    getSuggestion,
+    getWarmupCount,
   );
-  // Each row suggests from the matching part of last session: warmups for warmup rows,
-  // working sets for the rest (lib/previous-sets suggestionSlot).
-  const slotFor = (rowIndex: number, side?: "L" | "R") =>
-    suggestionSlot(
-      kinds,
-      rowsDone,
-      rowIndex,
-      getWarmupCount(exercise.exerciseId, exercise.profileId, side),
-      rows.map((r) => rowSets(r).find((s) => s.warmup != null)?.warmup),
-    );
   // A pending row already suggests a warmup: label it that way before accepting it.
   // Keep the logged classifier separate so automatic reclassification still adds a working row.
   const rowNumbers = rows.map((row, i) => {
@@ -652,13 +617,6 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
     return slot.warmup ? { warm: slot.n } : { work: slot.n };
   });
   const workingNumber = (i: number) => rowNumbers[i]?.work ?? i + 1;
-  const suggestFor = (rowIndex: number, side?: "L" | "R") => {
-    const slot = slotFor(rowIndex, side);
-    return getSuggestion(exercise.exerciseId, exercise.profileId, slot.n, side, {
-      warmup: slot.warmup,
-    });
-  };
-
   // A warmup logged below ghost working rows moves above them once no field is being
   // typed in (moving a row under the keyboard would drop focus).
   const settleWarmupOrder = useCallback(() => {

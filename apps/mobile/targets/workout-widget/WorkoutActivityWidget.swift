@@ -74,7 +74,8 @@ private struct LockScreenView: View {
           .foregroundStyle(Ember.text)
         }
         if !state.detail.isEmpty {
-          Text(state.detail).font(.caption).foregroundStyle(Ember.muted).lineLimit(1)
+          Text(state.detail).font(.caption).foregroundStyle(Ember.muted)
+            .lineLimit(2).minimumScaleFactor(0.85)
         }
       }
       Spacer(minLength: 8)
@@ -130,7 +131,8 @@ struct WorkoutActivityWidget: Widget {
           if let superset = state.superset {
             Text(superset).font(.caption.weight(.medium)).foregroundStyle(Ember.text).lineLimit(1)
           } else if !state.detail.isEmpty {
-            Text(state.detail).font(.caption).foregroundStyle(Ember.muted).lineLimit(1)
+            Text(state.detail).font(.caption).foregroundStyle(Ember.muted)
+              .lineLimit(2).minimumScaleFactor(0.85)
           }
         }
       } compactLeading: {
