@@ -78,6 +78,13 @@
       "when": 1797028138352,
       "tag": "0010_saved_set_order",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797721646649,
+      "tag": "0011_lifting_energy",
+      "breakpoints": true
     }
   ]
 }

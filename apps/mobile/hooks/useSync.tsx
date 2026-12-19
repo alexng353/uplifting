@@ -1,7 +1,10 @@
+import { estimatedKcal } from "../lib/lifting-energy";
+import { readWatchStats } from "../services/apple-health";
 import { useQueryClient } from "@tanstack/react-query";
 import { timedFromServer, timedToServer } from "../lib/timed";
 import { useCallback, useMemo } from "react";
 import {
+  getSettings,
   getLastSyncTime,
   getPendingWorkout,
   getTodayRestDay,
@@ -25,16 +28,33 @@ export function useSync() {
   const syncWorkoutMutation = useSyncWorkout();
 
   const syncRemote = useCallback(
-    async (data: SyncWorkoutRequest) => {
-      const result = await syncWorkoutMutation.mutateAsync(data);
-      return result;
+    async ({ liftingBaseKcal, syncWatch, ...data }: ReturnType<typeof toRemote>) => {
+      const readings =
+        syncWatch && getSettings().syncWatch && data.kind === "workout"
+          ? await readWatchStats(new Date(data.start_time), new Date(data.end_time))
+          : undefined;
+      if (getPendingWorkout()?.id !== data.client_id) throw new Error("Pending workout changed");
+      const watch = getSettings().syncWatch ? readings : undefined;
+      return syncWorkoutMutation.mutateAsync({
+        ...data,
+        ...watch,
+        estimated_active_kcal: estimatedKcal(
+          liftingBaseKcal,
+          watch?.avg_hr,
+          watch?.hr_sample_count,
+        ),
+      });
     },
     [syncWorkoutMutation],
   );
 
   // Transform local workout to remote format
   const toRemote = useCallback(
-    (local: StoredWorkout): SyncWorkoutRequest => ({
+    (
+      local: StoredWorkout,
+    ): SyncWorkoutRequest & Pick<StoredWorkout, "liftingBaseKcal" | "syncWatch"> => ({
+      liftingBaseKcal: local.liftingBaseKcal,
+      syncWatch: local.syncWatch,
       name: local.name,
       start_time: local.startTime,
       end_time: local.endTime ?? new Date().toISOString(),

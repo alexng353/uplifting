@@ -210,6 +210,24 @@ export default function WorkoutDetailScreen() {
           ) : null}
         </View>
 
+        {workout.estimatedActiveKcal != null && (
+          <Text className="mx-4 mb-2 text-base font-semibold dark:text-zinc-100">
+            Lifting estimate · {workout.estimatedActiveKcal} active kcal
+          </Text>
+        )}
+        {(workout.avgHr != null || workout.maxHr != null || workout.watchActiveKcal != null) && (
+          <Text className="mx-4 mb-4 text-sm text-zinc-600 dark:text-zinc-300">
+            {[
+              "Apple Watch",
+              workout.watchActiveKcal != null &&
+                Math.round(workout.watchActiveKcal) + " active kcal",
+              workout.avgHr != null && Math.round(workout.avgHr) + " bpm avg",
+              workout.maxHr != null && Math.round(workout.maxHr) + " bpm peak",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+        )}
         {/* Summary stats */}
         <View className="mx-4 mb-4 flex-row rounded-2xl bg-zinc-50 dark:bg-zinc-800 p-4">
           <View className="flex-1 items-center">

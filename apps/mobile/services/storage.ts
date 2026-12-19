@@ -70,6 +70,8 @@ export type WorkoutKind = "workout" | "rest";
 
 // Types for stored data
 export interface StoredWorkout {
+  liftingBaseKcal?: number;
+  syncWatch?: boolean;
   id: string;
   startTime: string;
   endTime?: string;
@@ -167,7 +169,9 @@ export interface StoredSettings {
   // Workout behavior
   autoAddSet: boolean;
   autoRemoveEmptySet: boolean;
-  // Body
+  syncWatch?: boolean;
+  bodyMeasurements?: import("../lib/lifting-energy").BodyMeasurements;
+  // Legacy display-unit value, also used by bodyweight sets.
   bodyweight: number | null;
   // Chart rep range colors
   repRanges: RepRangeConfig[] | null;

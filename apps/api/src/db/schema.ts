@@ -102,6 +102,11 @@ export const workouts = pgTable(
     kind: varchar({ length: 20 }).notNull().default("workout"),
     // The phone's own id for the workout, so gym check-ins sent before the
     // workout synced can be matched to it. Null for workouts from older builds.
+    avgHr: doublePrecision("avg_hr"),
+    maxHr: doublePrecision("max_hr"),
+    hrSampleCount: integer("hr_sample_count"),
+    watchActiveKcal: doublePrecision("watch_active_kcal"),
+    estimatedActiveKcal: integer("estimated_active_kcal"),
     clientId: varchar("client_id", { length: 64 }),
   },
   (t) => [
@@ -236,6 +241,17 @@ export const userSettings = pgTable("user_settings", {
   userId: uuid("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
+  bodyMeasurements: jsonb("body_measurements").$type<{
+    weightKg?: number;
+    bodyFatPct?: number;
+    heightCm?: number;
+    waistCm?: number;
+    hipCm?: number;
+    chestCm?: number;
+    calfCm?: number;
+    bicepCm?: number;
+    leanMassKg?: number;
+  }>(),
   displayUnit: varchar("display_unit", { length: 3 }),
   maxWorkoutDurationMinutes: integer("max_workout_duration_minutes").notNull().default(120),
   defaultRestTimerSeconds: integer("default_rest_timer_seconds").notNull().default(90),
