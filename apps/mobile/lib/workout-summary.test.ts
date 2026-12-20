@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { StoredSet } from "../services/storage";
-import { summarizeWorkout } from "./workout-summary";
+import { finishedExercises, summarizeWorkout } from "./workout-summary";
 
 let n = 0;
 const set = (reps?: number, weight?: number, side?: "L" | "R", layout?: "combined"): StoredSet => ({
@@ -75,4 +75,14 @@ test("mixed legacy pounds and canonical kg sum in one display unit", () => {
     "kg",
   );
   expect(stats.totalVolume).toBeCloseTo(200, 1);
+});
+
+test("finalizing a ramp classifies automatic warmups before estimating energy", () => {
+  const exercise = {
+    exerciseId: "press",
+    exerciseName: "Press",
+    sets: [set(6, 100), set(8, 200), set(6, 200), set()],
+  };
+  const [finished] = finishedExercises([exercise], Date.now(), { press_default: [set(8, 200)] });
+  expect(finished.sets.map((s) => !!s.warmup)).toEqual([true, false, false]);
 });

@@ -1,3 +1,4 @@
+import { BodySettings } from "../../../components/BodySettings";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { useCallback, useState } from "react";
 import {
@@ -18,7 +19,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useColorScheme } from "nativewind";
 
 import { useAuth } from "../../../hooks/useAuth";
-import { connectAppleHealth } from "../../../services/apple-health";
+import { requestWatchReadAccess, connectAppleHealth } from "../../../services/apple-health";
 import { setHealthPrompted } from "../../../services/storage";
 import { useSettings } from "../../../hooks/useSettings";
 import { useMe } from "../../../hooks/useMe";
@@ -500,26 +501,7 @@ export default function SettingsScreen() {
 
         {/* Body */}
         <SectionHeader>Body</SectionHeader>
-        <View className="overflow-hidden rounded-xl mx-4">
-          <SettingsRow last>
-            <Text className="text-base dark:text-zinc-100">
-              Bodyweight ({settings.displayUnit ?? "kg"})
-            </Text>
-            <TextInput
-              className="w-24 text-right text-zinc-500 dark:text-zinc-400"
-              style={inlineInput}
-              keyboardType="decimal-pad"
-              placeholder="Not set"
-              placeholderTextColor={colors.placeholder}
-              value={settings.bodyweight != null ? String(settings.bodyweight) : ""}
-              onChangeText={(text) => {
-                const val = text ? Number(text) : null;
-                updateSettings({ bodyweight: val });
-              }}
-            />
-          </SettingsRow>
-        </View>
-
+        <BodySettings key={settings.displayUnit ?? "kg"} settings={settings} />
         {/* Privacy / Sharing */}
         {Platform.OS === "ios" && (
           <>
@@ -548,10 +530,27 @@ export default function SettingsScreen() {
                   }}
                 />
               </SettingsRow>
+              <SettingsRow last>
+                <Text className="flex-1 text-base dark:text-zinc-100">
+                  Sync Watch readings to account
+                </Text>
+                <Switch
+                  value={settings.syncWatch ?? false}
+                  onValueChange={async (on) => {
+                    if (on) {
+                      const requested = await requestWatchReadAccess().catch(() => false);
+                      if (!requested) return Alert.alert("Apple Health unavailable");
+                    }
+                    await updateSettings({ syncWatch: on });
+                  }}
+                />
+              </SettingsRow>
             </View>
             <Text className="mx-6 mt-1 text-xs text-zinc-500">
-              Workouts show in Fitness as Traditional Strength Training while they run (iOS 26 and
-              later), with active energy and any heart rate Health records.
+              Sync stores Watch average and peak heart rate, sample count and active calories
+              privately with new workouts when available. Only average heart rate adjusts lifting
+              estimates. Workouts show in Fitness as Traditional Strength Training while they run
+              (iOS 26 and later), with active energy and any heart rate Health records.
             </Text>
           </>
         )}

@@ -86,6 +86,16 @@ export const userRoutes = new Elysia({ prefix: "/users" })
       const values: Record<string, unknown> = { userId };
       const set: Record<string, unknown> = {};
 
+      if (body.body_measurements !== undefined) {
+        const { weightKg, bodyFatPct } = body.body_measurements;
+        const measurements = {
+          ...body.body_measurements,
+          leanMassKg:
+            weightKg != null && bodyFatPct != null ? weightKg * (1 - bodyFatPct / 100) : undefined,
+        };
+        values.bodyMeasurements = measurements;
+        set.bodyMeasurements = measurements;
+      }
       if (body.display_unit !== undefined) {
         values.displayUnit = body.display_unit;
         set.displayUnit = body.display_unit;
@@ -140,6 +150,20 @@ export const userRoutes = new Elysia({ prefix: "/users" })
     },
     {
       body: t.Object({
+        body_measurements: t.Optional(
+          t.Object({
+            weightKg: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 600 })),
+            bodyFatPct: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 80 })),
+            heightCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 300 })),
+            waistCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 400 })),
+            hipCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 400 })),
+            chestCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 400 })),
+            calfCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 200 })),
+            neckCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 200 })),
+            thighCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 200 })),
+            bicepCm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 200 })),
+          }),
+        ),
         display_unit: t.Optional(t.String()),
         max_workout_duration_minutes: t.Optional(t.Number()),
         default_rest_timer_seconds: t.Optional(t.Number()),

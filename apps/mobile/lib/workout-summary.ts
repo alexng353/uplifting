@@ -1,11 +1,27 @@
-import type { StoredSet, StoredWorkoutExercise } from "../services/storage";
+import { previousFor, withWarmupFlags } from "./warmup-apply";
+import type { StoredPreviousSets, StoredSet, StoredWorkoutExercise } from "../services/storage";
 import { convertWeight } from "./units";
 import { rowSets, toRows } from "./set-rows";
-import { formatTimedSet, isTimedSet, type SpeedUnit } from "./timed";
+import { formatTimedSet, isTimedSet, withTimersStopped, type SpeedUnit } from "./timed";
 
 /** A set counts once it has reps, the same rule finishWorkout uses before saving. */
 export function isLoggedSet(set: StoredSet): boolean {
   return set.reps != null && set.reps > 0;
+}
+
+/** The preview, manual finish and auto-cap all classify the same logged sets. */
+export function finishedExercises(
+  exercises: StoredWorkoutExercise[],
+  now: number,
+  previous: StoredPreviousSets,
+) {
+  return withTimersStopped(exercises, now).map((e) => {
+    const sets = e.sets.filter(isLoggedSet);
+    return {
+      ...e,
+      sets: withWarmupFlags({ ...e, sets }, previousFor(previous, e.exerciseId, e.profileId)),
+    };
+  });
 }
 
 export interface SummaryExercise {

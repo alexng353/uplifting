@@ -6,9 +6,15 @@ import { useSettings } from "../../hooks/useSettings";
 import { useThemeColors } from "../../hooks/useThemeColors";
 import { useWorkoutTitleSuggestion } from "../../hooks/useWorkoutTitleSuggestion";
 import { singleLineInput } from "../../lib/input-style";
-import { summarizeWorkout } from "../../lib/workout-summary";
-import { speedUnitSetting, withTimersStopped } from "../../lib/timed";
-import { getCurrentGymId, getGyms, type StoredWorkout } from "../../services/storage";
+import { estimatedKcal, liftingEnergy } from "../../lib/lifting-energy";
+import { finishedExercises, summarizeWorkout } from "../../lib/workout-summary";
+import { speedUnitSetting } from "../../lib/timed";
+import {
+  getPreviousSets,
+  getCurrentGymId,
+  getGyms,
+  type StoredWorkout,
+} from "../../services/storage";
 
 interface WorkoutSummaryProps {
   visible: boolean;
@@ -54,9 +60,17 @@ export default function WorkoutSummary({
   }, [name, gymLocation, onSave]);
 
   // Only sets that will be saved (reps > 0); empty rows and suggestions don't count.
+  const now = Date.now();
+  const logged = finishedExercises(workout.exercises, now, getPreviousSets());
+  const estimate = estimatedKcal(
+    liftingEnergy(
+      { ...workout, exercises: logged, endTime: new Date(now).toISOString() },
+      settings,
+    ),
+  );
   const { exercises, totalSets, totalReps, totalVolume } = summarizeWorkout(
     // Same as Finish: a timer still going is logged with its time so far.
-    withTimersStopped(workout.exercises, Date.now()),
+    logged,
     (s, e) => {
       const display = getUnit(e.exerciseId, e.profileId);
       return `${s.reps}x${convertWeight(s.weight ?? 0, s.weightUnit, display)} ${display}`;
@@ -142,6 +156,12 @@ export default function WorkoutSummary({
             </View>
           </View>
 
+          {estimate != null && (
+            <Text className="mb-4 text-base dark:text-zinc-100">
+              Lifting estimate · {estimate} active kcal
+              {settings.syncWatch ? " before Watch adjustment" : ""}
+            </Text>
+          )}
           {/* Exercises List */}
           <View className="mb-6">
             <Text className="mb-2 text-lg font-semibold dark:text-zinc-100">Exercises</Text>

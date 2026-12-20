@@ -1,3 +1,4 @@
+import { liftingEnergy } from "../lib/lifting-energy";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { detectAndSetNearbyGym } from "../services/geolocation";
 import { recordGymCheckin } from "../services/gym-checkins";
@@ -37,7 +38,7 @@ import {
   trimTrailingEmptySetsMutation,
   moveWarmupsFirstMutation,
 } from "../lib/workout-mutations";
-import { withTimersStopped } from "../lib/timed";
+import { finishedExercises } from "../lib/workout-summary";
 import {
   beginHealthForWorkout,
   discardHealthForWorkout,
@@ -48,7 +49,7 @@ import { clearRest, startRest } from "../services/rest-timer";
 import { isSetDone } from "../lib/live-activity";
 import { detectSupersets, nextInRound, pairKey } from "../lib/supersets";
 import { targetSetCount } from "../lib/target-sets";
-import { previousFor, withWarmupFlags } from "../lib/warmup-apply";
+
 import type { SideMode } from "../lib/set-rows";
 
 interface WorkoutContextValue {
@@ -153,10 +154,17 @@ export function WorkoutProvider({ children }: { children: ReactNode }) {
         const cappedEndTime = new Date(
           startTime.getTime() + settings.maxWorkoutDurationMinutes * 60 * 1000,
         );
-        const cappedWorkout = {
+        const cappedWorkout: StoredWorkout = {
           ...current,
+          exercises: finishedExercises(
+            current.exercises,
+            cappedEndTime.getTime(),
+            getPreviousSets(),
+          ),
           endTime: cappedEndTime.toISOString(),
         };
+        cappedWorkout.liftingBaseKcal = liftingEnergy(cappedWorkout, settings);
+        cappedWorkout.syncWatch = settings.syncWatch;
         setPendingWorkout(cappedWorkout);
         setCurrentWorkout(null);
         setHasPendingWorkout(true);
@@ -466,21 +474,13 @@ export function WorkoutProvider({ children }: { children: ReactNode }) {
     (name?: string, gymLocation?: string): StoredWorkout => {
       if (!workout) throw new Error("No active workout");
 
-      // Remove empty sets before saving; warmup rows are flagged with the final call.
-      const previous = getPreviousSets();
+      const now = Date.now();
       const finishedWorkout: StoredWorkout = {
         ...workout,
         name,
         gymLocation,
-        endTime: new Date().toISOString(),
-        // A set timer still going counts as stopped now, so its time is kept.
-        exercises: withTimersStopped(workout.exercises, Date.now()).map((e) => {
-          const sets = e.sets.filter((s) => s.reps != null && s.reps > 0);
-          return {
-            ...e,
-            sets: withWarmupFlags({ ...e, sets }, previousFor(previous, e.exerciseId, e.profileId)),
-          };
-        }),
+        endTime: new Date(now).toISOString(),
+        exercises: finishedExercises(workout.exercises, now, getPreviousSets()),
       };
 
       // Save previous sets for each exercise
@@ -494,6 +494,8 @@ export function WorkoutProvider({ children }: { children: ReactNode }) {
       addExerciseSequence(sequence, name ?? finishedWorkout.dayTypeName);
 
       // Mark as pending sync
+      finishedWorkout.liftingBaseKcal = liftingEnergy(finishedWorkout, getSettings());
+      finishedWorkout.syncWatch = getSettings().syncWatch;
       setPendingWorkout(finishedWorkout);
       // Where Finish was tapped, for Alex's gym gate (fire-and-forget, queued offline).
       recordGymCheckin(finishedWorkout.id, "finish", finishedWorkout.endTime!);

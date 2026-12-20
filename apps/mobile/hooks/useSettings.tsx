@@ -1,3 +1,4 @@
+import { weightInKg } from "../lib/units";
 import { useCallback, useEffect, useState } from "react";
 import { Platform, NativeModules } from "react-native";
 import {
@@ -22,6 +23,8 @@ export function useSettings() {
   useEffect(() => {
     if (!serverSettings) return;
     setSettingsState((prev) => {
+      const unit = serverSettings.displayUnit ?? prev.displayUnit ?? "kg";
+      const bodyMeasurements = serverSettings.bodyMeasurements ?? undefined;
       const newSettings: StoredSettings = {
         displayUnit:
           (serverSettings.displayUnit as "kg" | "lbs" | null) ??
@@ -59,7 +62,13 @@ export function useSettings() {
         speedUnit: prev.speedUnit ?? DEFAULT_SETTINGS.speedUnit,
         autoAddSet: prev.autoAddSet,
         autoRemoveEmptySet: prev.autoRemoveEmptySet,
-        bodyweight: prev.bodyweight,
+        bodyMeasurements,
+        bodyweight: bodyMeasurements
+          ? bodyMeasurements.weightKg == null
+            ? null
+            : convertWeight(bodyMeasurements.weightKg, "kg", unit)
+          : prev.bodyweight,
+        syncWatch: getSettings().syncWatch,
         repRanges: prev.repRanges,
         // Device-only; read storage, since the first Start can turn it on outside this hook.
         appleHealth: getSettings().appleHealth ?? DEFAULT_SETTINGS.appleHealth,
@@ -74,10 +83,17 @@ export function useSettings() {
       // Merge onto the stored settings: a handler may await (e.g. a permission sheet)
       // while a server sync lands, and a render-time snapshot would undo it.
       const newSettings = { ...getSettings(), ...updates };
+      if ("displayUnit" in updates && newSettings.bodyweight != null) {
+        const old = getSettings();
+        const kg =
+          old.bodyMeasurements?.weightKg ??
+          weightInKg(newSettings.bodyweight, old.displayUnit ?? "kg");
+        newSettings.bodyweight = convertWeight(kg, "kg", newSettings.displayUnit ?? "kg");
+      }
       setSettingsState(newSettings);
       saveSettings(newSettings);
 
-      if (isAuthenticated) {
+      if (isAuthenticated && !("syncWatch" in updates)) {
         updateSettingsMutation.mutate(newSettings);
       }
     },

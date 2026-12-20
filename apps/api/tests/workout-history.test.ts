@@ -37,7 +37,8 @@ describe.skipIf(!socket)("workout history", () => {
     const { syncRoutes } = await import("../src/routes/sync");
     const { exerciseRoutes } = await import("../src/routes/exercises");
     const { workoutRoutes } = await import("../src/routes/workouts");
-    app = new Elysia().use(syncRoutes).use(exerciseRoutes).use(workoutRoutes);
+    const { userRoutes } = await import("../src/routes/users");
+    app = new Elysia().use(userRoutes).use(syncRoutes).use(exerciseRoutes).use(workoutRoutes);
   });
 
   afterAll(async () => {
@@ -74,7 +75,32 @@ describe.skipIf(!socket)("workout history", () => {
       .insert(schema.exercises)
       .values({ name: "Squat", exerciseType: "barbell" })
       .returning();
+    const measurements = {
+      weightKg: 100,
+      bodyFatPct: 22,
+      heightCm: 180,
+      waistCm: 90,
+      hipCm: 95,
+      chestCm: 110,
+      calfCm: 40,
+      neckCm: 39.5,
+      thighCm: 61.5,
+      bicepCm: 38,
+    };
+    await request("/users/settings", "PUT", { body_measurements: measurements });
+    await request("/users/settings", "PUT", { display_unit: "lbs" });
+    expect((await request("/users/settings")).bodyMeasurements).toEqual({
+      ...measurements,
+      leanMassKg: 78,
+    });
+    await request("/users/settings", "PUT", { body_measurements: { weightKg: 100 } });
+    expect((await request("/users/settings")).bodyMeasurements).toEqual({ weightKg: 100 });
     const workoutBody = {
+      avg_hr: 124.5,
+      max_hr: 160,
+      hr_sample_count: 42,
+      watch_active_kcal: 412.7,
+      estimated_active_kcal: 151,
       start_time: "2026-09-06T12:00:00Z",
       end_time: "2026-09-06T12:30:00Z",
       exercises: [
@@ -106,6 +132,13 @@ describe.skipIf(!socket)("workout history", () => {
       10, 10.5, 0.25,
     ]);
     const saved = await request(`/workouts/${synced.workout_id}`);
+    expect(saved).toMatchObject({
+      avgHr: 124.5,
+      maxHr: 160,
+      hrSampleCount: 42,
+      watchActiveKcal: 412.7,
+      estimatedActiveKcal: 151,
+    });
     expect(saved.exercises[0].sets.map((set: { reps: number }) => set.reps)).toEqual([
       10, 10.5, 0.25,
     ]);

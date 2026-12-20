@@ -24,3 +24,33 @@ export function healthWorkoutFor(workout: StoredWorkout): HealthWorkout | null {
     metadata: { HKExternalUUID: workout.id, HKIndoorWorkout: true },
   };
 }
+
+interface Reading {
+  quantity: number;
+  sourceRevision: { productType?: string };
+  device?: { model?: string; hardwareVersion?: string };
+}
+
+function watchValues(samples: readonly Reading[]) {
+  return samples
+    .filter(
+      (s) =>
+        s.sourceRevision.productType?.startsWith("Watch") ||
+        s.device?.hardwareVersion?.startsWith("Watch") ||
+        s.device?.model === "Watch",
+    )
+    .map((s) => s.quantity)
+    .filter((n) => Number.isFinite(n) && n >= 0);
+}
+
+export function watchStats(heart: readonly Reading[], energy: readonly Reading[]) {
+  const rates = watchValues(heart).filter((n) => n > 0 && n <= 300);
+  const kcal = watchValues(energy);
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+  return {
+    avg_hr: rates.length ? sum(rates) / rates.length : undefined,
+    max_hr: rates.length ? rates.reduce((a, b) => Math.max(a, b)) : undefined,
+    hr_sample_count: rates.length || undefined,
+    watch_active_kcal: kcal.length ? sum(kcal) : undefined,
+  };
+}

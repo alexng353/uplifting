@@ -3,6 +3,11 @@ import { api, unwrap } from "../lib/api";
 
 export interface SyncWorkoutRequest {
   name?: string;
+  avg_hr?: number;
+  max_hr?: number;
+  hr_sample_count?: number;
+  watch_active_kcal?: number;
+  estimated_active_kcal?: number;
   start_time: string;
   end_time: string;
   privacy?: string;

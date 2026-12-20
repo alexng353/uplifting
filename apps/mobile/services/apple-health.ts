@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { healthWorkoutFor } from "../lib/apple-health";
+import { healthWorkoutFor, watchStats } from "../lib/apple-health";
 import type { StoredWorkout } from "./storage";
 
 // Loaded on demand so Android, web and bun tests never touch the native module.
@@ -31,6 +31,14 @@ export async function connectAppleHealth(): Promise<HealthConnection> {
     : "denied";
 }
 
+// Read consent is independent of workout sharing. HealthKit hides read denials.
+export async function requestWatchReadAccess(): Promise<boolean> {
+  if (Platform.OS !== "ios") return false;
+  const hk = await loadHealthKit();
+  if (!(await hk.isHealthDataAvailableAsync())) return false;
+  return hk.requestAuthorization({ toRead: [HEART_RATE, ACTIVE_ENERGY] });
+}
+
 export async function saveWorkoutToAppleHealth(workout: StoredWorkout): Promise<void> {
   if (Platform.OS !== "ios") return;
   const entry = healthWorkoutFor(workout);
@@ -51,4 +59,36 @@ export async function saveWorkoutToAppleHealth(workout: StoredWorkout): Promise<
     undefined,
     entry.metadata,
   );
+}
+
+// Only Watch samples, so the phone's live session cannot double-count energy.
+export async function readWatchStats(startDate: Date, endDate: Date) {
+  const empty = watchStats([], []);
+  if (Platform.OS !== "ios" || !(endDate > startDate)) return empty;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const query = async () => {
+      const hk = await loadHealthKit();
+      if (!(await hk.isHealthDataAvailableAsync())) return empty;
+      const options = {
+        limit: 0,
+        filter: { date: { startDate, endDate, strictStartDate: true, strictEndDate: true } },
+      };
+      const [heart, energy] = await Promise.all([
+        hk.queryQuantitySamples(HEART_RATE, { ...options, unit: "count/min" }).catch(() => []),
+        hk.queryQuantitySamples(ACTIVE_ENERGY, { ...options, unit: "kcal" }).catch(() => []),
+      ]);
+      return watchStats(heart, energy);
+    };
+    return await Promise.race([
+      query(),
+      new Promise<typeof empty>((resolve) => {
+        timer = setTimeout(() => resolve(empty), 4000);
+      }),
+    ]);
+  } catch {
+    return empty;
+  } finally {
+    clearTimeout(timer);
+  }
 }
