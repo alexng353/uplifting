@@ -193,6 +193,14 @@ afterEach(async () => {
 });
 
 describe("exercise unit override", () => {
+  test("default shows the resolved automatic unit", async () => {
+    await renderSets([makeSet("work")]);
+    await act(() => renderer.root.findByProps({ testID: "exercise-menu" }).props.onPress());
+    expect(renderer.root.findByProps({ children: "Default (kg)" }).props).toMatchObject({
+      numberOfLines: 1,
+      adjustsFontSizeToFit: true,
+    });
+  });
   test("pound entry survives canonical storage without losing fractional plates", async () => {
     settings = { displayUnit: "lbs" };
     canonicalWrites = true;
@@ -236,6 +244,7 @@ describe("exercise unit override", () => {
     )[0];
     expect(kg).toBeDefined();
     await act(() => kg.props.onPress());
+    expect(renderer.root.findByProps({ children: "Default (lbs)" })).toBeDefined();
     expect(exercise.sets[0]).toMatchObject({ weight: 176, weightUnit: "lbs" });
     expect(input(0, "weight").props.value).toBe("79.83");
     expect(input(1, "weight").props.placeholder).toBe("89.8");

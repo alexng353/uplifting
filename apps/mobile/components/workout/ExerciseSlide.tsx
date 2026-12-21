@@ -580,7 +580,8 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
     setShowNoteModal(false);
   }, [noteMutation, exercise.exerciseId, noteDraft]);
 
-  const { getUnit, getOverride, setUnit } = useExerciseUnits(getDisplayUnit());
+  const globalUnit = getDisplayUnit();
+  const { getUnit, getOverride, setUnit } = useExerciseUnits(globalUnit);
   const displayUnit = getUnit(exercise.exerciseId, exercise.profileId);
   // His rep range for the arrows, read off this exercise's history (lib/progression).
   const repRange = useMemo(
@@ -1400,9 +1401,15 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
                       selected: getOverride(exercise.exerciseId, exercise.profileId) === option,
                     }}
                     onPress={() => setUnit(exercise.exerciseId, exercise.profileId, option)}
-                    className={`min-h-11 flex-1 items-center justify-center rounded-lg ${getOverride(exercise.exerciseId, exercise.profileId) === option ? "bg-ember-500" : "bg-zinc-200 dark:bg-zinc-800"}`}
+                    className={`min-h-11 ${option === null ? "flex-[1.6]" : "flex-1"} items-center justify-center rounded-lg ${getOverride(exercise.exerciseId, exercise.profileId) === option ? "bg-ember-500" : "bg-zinc-200 dark:bg-zinc-800"}`}
                   >
-                    <Text className="font-medium dark:text-zinc-100">{option ?? "Default"}</Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      className="font-medium dark:text-zinc-100"
+                    >
+                      {option ?? `Default (${globalUnit})`}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
