@@ -12,6 +12,7 @@ export interface WeekDay {
   letter: string;
   dayOfMonth: number;
   isToday: boolean;
+  active: boolean;
   isFuture: boolean;
   /** The day's first workout, if any. */
   workout?: WeekWorkout;
@@ -41,7 +42,11 @@ function sameDay(a: Date, b: Date): boolean {
 }
 
 /** This week (Sunday start, like Stats and the streak) in local time. */
-export function weekSummary(all: readonly WeekWorkout[], now = new Date()): WeekSummary {
+export function weekSummary(
+  all: readonly WeekWorkout[],
+  now = new Date(),
+  activeStart?: string,
+): WeekSummary {
   const start = new Date(now);
   start.setDate(now.getDate() - now.getDay());
   start.setHours(0, 0, 0, 0);
@@ -65,6 +70,7 @@ export function weekSummary(all: readonly WeekWorkout[], now = new Date()): Week
       letter,
       dayOfMonth: date.getDate(),
       isToday: today,
+      active: activeStart != null && sameDay(new Date(activeStart), date),
       isFuture: !today && date > now,
       workout: workouts.find((w) => sameDay(new Date(w.startTime), date)),
       rest: inWeek.some((w) => w.kind === "rest" && sameDay(new Date(w.startTime), date)),

@@ -57,3 +57,17 @@ test("lays out the week with workouts, rest, gym days and minutes", () => {
 test("a week spanning two months names both", () => {
   expect(weekSummary([], new Date(2026, 10, 30, 12)).range).toBe("Nov 29 – Dec 5");
 });
+
+test("a live Monday replaces today’s dashed ring without counting a finished workout", () => {
+  const monday = new Date(2026, 11, 21, 10, 52);
+  expect(weekSummary([], monday).days[1]).toMatchObject({ isToday: true, active: false });
+  const live = weekSummary([], monday, new Date(2026, 11, 21, 10, 44).toISOString());
+  expect(live.days.map((d) => d.active)).toEqual([false, true, false, false, false, false, false]);
+  expect(live.days[1].workout).toBeUndefined();
+  expect(live.workouts).toHaveLength(0);
+  expect(live.totalMinutes).toBe(0);
+  expect(live.gymDays).toBe(0);
+  expect(
+    weekSummary([], monday, new Date(2026, 11, 14).toISOString()).days.some((d) => d.active),
+  ).toBe(false);
+});

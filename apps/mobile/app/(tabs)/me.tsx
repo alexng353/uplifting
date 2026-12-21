@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 
 import { useMe } from "../../hooks/useMe";
+import { useWorkout } from "../../hooks/useWorkout";
 import { useWorkouts } from "../../hooks/useWorkouts";
 import { useStreak } from "../../hooks/useStreak";
 import { useSync } from "../../hooks/useSync";
@@ -43,7 +44,13 @@ export default function MeScreen() {
   }, [queryClient]);
 
   // This week, laid out for the card (Sunday start, like Stats and the streak).
-  const week = useMemo(() => weekSummary(workouts ?? []), [workouts]);
+  const { workout } = useWorkout();
+  const activeStart =
+    workout?.kind === "workout" && !workout.endTime ? workout.startTime : undefined;
+  const week = useMemo(
+    () => weekSummary(workouts ?? [], new Date(), activeStart),
+    [workouts, activeStart],
+  );
 
   // This week's sets per exercise for the muscle map. Same query key as the workout screen,
   // so opening a workout reuses these.
@@ -131,25 +138,33 @@ export default function MeScreen() {
             </View>
             <View className="flex-row justify-between">
               {week.days.map((day) => {
-                const done = !!day.workout;
+                const done = !!day.workout && !day.active;
                 return (
                   <View key={day.date.toISOString()} className="items-center" style={{ width: 44 }}>
                     <Text className="mb-1.5 text-xs font-semibold text-zinc-400 dark:text-zinc-500">
                       {day.letter}
                     </Text>
                     <View
-                      testID={done ? "day-done" : day.isToday ? "day-today" : "day"}
+                      testID={
+                        day.active
+                          ? "day-active"
+                          : done
+                            ? "day-done"
+                            : day.isToday
+                              ? "day-today"
+                              : "day"
+                      }
                       className="items-center justify-center rounded-full"
                       style={{
                         width: 36,
                         height: 36,
                         backgroundColor: done
                           ? colors.successIcon
-                          : day.rest
+                          : day.rest && !day.active
                             ? colors.inputBorder
                             : colors.subtleBg,
-                        borderWidth: day.isToday && !done ? 2 : 0,
-                        borderStyle: "dashed",
+                        borderWidth: day.active || (day.isToday && !done) ? 2 : 0,
+                        borderStyle: day.active ? "solid" : "dashed",
                         borderColor: colors.accentIcon,
                         opacity: day.isFuture ? 0.6 : 1,
                       }}
@@ -159,7 +174,10 @@ export default function MeScreen() {
                       ) : (
                         <Text
                           className="text-sm font-semibold"
-                          style={{ color: day.isToday ? colors.accentIcon : colors.secondaryText }}
+                          style={{
+                            color:
+                              day.active || day.isToday ? colors.accentIcon : colors.secondaryText,
+                          }}
                         >
                           {day.dayOfMonth}
                         </Text>
@@ -168,9 +186,15 @@ export default function MeScreen() {
                     <Text
                       numberOfLines={1}
                       className="mt-1 text-[10px] font-semibold"
-                      style={{ color: colors.successIcon }}
+                      style={{ color: day.active ? colors.accentIcon : colors.successIcon }}
                     >
-                      {day.workout ? shortName(day.workout.name) : day.rest ? "Rest" : " "}
+                      {day.active
+                        ? "Live"
+                        : day.workout
+                          ? shortName(day.workout.name)
+                          : day.rest
+                            ? "Rest"
+                            : " "}
                     </Text>
                   </View>
                 );
