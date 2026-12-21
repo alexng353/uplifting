@@ -563,12 +563,19 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
   // Set while the profile sheet renames an existing profile instead of creating one.
   const [renamingProfileId, setRenamingProfileId] = useState<string | null>(null);
 
-  // Persistent per-exercise note (cue) — shows every time you do this exercise.
+  const currentProfile = profiles.find((p) => p.id === exercise.profileId);
   const { data: exerciseNotes } = useExerciseNotes();
   const noteMutation = useSetExerciseNote();
-  const note = exerciseNotes?.get(exercise.exerciseId) ?? "";
+  const note =
+    exercise.profileId == null
+      ? (exerciseNotes?.get(exercise.exerciseId) ?? "")
+      : (currentProfile?.note ?? "");
   const [showNoteModal, setShowNoteModal] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
+
+  useEffect(() => {
+    setShowNoteModal(false);
+  }, [exercise.exerciseId, exercise.profileId]);
 
   const openNoteEditor = useCallback(() => {
     setNoteDraft(note);
@@ -576,9 +583,14 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
   }, [note]);
 
   const handleSaveNote = useCallback(() => {
-    noteMutation.mutate({ exerciseId: exercise.exerciseId, note: noteDraft });
-    setShowNoteModal(false);
-  }, [noteMutation, exercise.exerciseId, noteDraft]);
+    noteMutation.mutate(
+      { exerciseId: exercise.exerciseId, profileId: exercise.profileId, note: noteDraft },
+      {
+        onSuccess: () => setShowNoteModal(false),
+        onError: () => Alert.alert("Couldn’t save note", "Please try again."),
+      },
+    );
+  }, [noteMutation, exercise.exerciseId, exercise.profileId, noteDraft]);
 
   const globalUnit = getDisplayUnit();
   const { getUnit, getOverride, setUnit } = useExerciseUnits(globalUnit);
@@ -981,9 +993,7 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
 
   // The title follows the profile's current name, so renames show at once and a
   // picker hint saved by older builds never shows.
-  const currentProfileName = (profiles as Array<{ id: string; name: string }>).find(
-    (p) => p.id === exercise.profileId,
-  )?.name;
+  const currentProfileName = currentProfile?.name;
   const title = exercise.profileId
     ? currentProfileName != null
       ? exerciseTitle(baseName, currentProfileName)
@@ -1571,7 +1581,8 @@ export default function ExerciseSlide({ exercise }: ExerciseSlideProps) {
           </View>
           <View className="p-4">
             <Text className="mb-2 text-xs text-zinc-500 dark:text-zinc-400">
-              A cue for {baseName} — shows every time you do this exercise.
+              A cue for {title} ·{" "}
+              {exercise.profileId ? "This profile only" : "Default (no profile)"}
             </Text>
             <TextInput
               value={noteDraft}

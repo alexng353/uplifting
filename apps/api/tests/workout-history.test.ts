@@ -60,6 +60,63 @@ describe.skipIf(!socket)("workout history", () => {
     return JSON.parse(result);
   };
 
+  test("profile cues stay separate from legacy notes, other profiles and other users", async () => {
+    const [exercise, other] = await db
+      .insert(schema.exercises)
+      .values([
+        { name: "Chest press", exerciseType: "machine", official: true },
+        { name: "Leg press", exerciseType: "machine" },
+      ])
+      .returning();
+    const base = `/exercises/${exercise.id}`;
+    await request(`${base}/note`, "PUT", { note: "Base" });
+    const first = await request(`${base}/profiles`, "POST", { name: "Fraser" });
+    const second = await request(`${base}/profiles`, "POST", { name: "Broadway" });
+    expect(first.note).toBeNull();
+    const path = `${base}/profiles/${first.id}/note`;
+    await request(path, "PUT", { note: " Seat 4 " });
+    await request(`${base}/profiles/${second.id}/note`, "PUT", { note: "Seat 2" });
+    await request(`${base}/profiles/${first.id}`, "PUT", { name: "Anytime" });
+    expect(await request(`${base}/profiles`)).toMatchObject([
+      { id: first.id, note: "Seat 4" },
+      { id: second.id, note: "Seat 2" },
+    ]);
+    expect((await request("/sync/bootstrap")).profiles).toContainEqual(
+      expect.objectContaining({ id: first.id, note: "Seat 4" }),
+    );
+    const [stranger] = await db
+      .insert(schema.users)
+      .values({
+        realName: "Other",
+        username: "other-note",
+        email: "other-note@example.com",
+        passwordHash: "unused",
+      })
+      .returning();
+    const [foreign] = await db
+      .insert(schema.exerciseProfiles)
+      .values({ userId: stranger.id, exerciseId: exercise.id, name: "Other" })
+      .returning();
+    for (const invalid of [
+      path.replace(exercise.id, other.id),
+      path.replace(first.id, foreign.id),
+    ]) {
+      const response = await app.handle(
+        new Request(`http://localhost${invalid}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ note: "wrong" }),
+        }),
+      );
+      expect(response.status).toBe(404);
+    }
+    await request(path, "PUT", { note: "   " });
+    expect(await request(`${base}/profiles`)).toMatchObject([{ note: null }, { note: "Seat 2" }]);
+    expect(await request("/exercises/notes")).toMatchObject([
+      { exercise_id: exercise.id, note: "Base" },
+    ]);
+  });
+
   test("fractional reps round-trip through sync, history, and workout edits", async () => {
     // Exercise the upgrade with existing integer data as well as a fresh schema.
     await sql`CREATE TEMP TABLE user_sets (reps integer NOT NULL CHECK (reps > 0))`;

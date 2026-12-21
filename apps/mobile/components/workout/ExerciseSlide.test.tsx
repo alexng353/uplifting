@@ -55,7 +55,7 @@ mock.module("../../hooks/usePreviousSets", () => ({
     getPrevious: () => previous,
   }),
 }));
-let profiles: Array<{ id: string; name: string }> = [];
+let profiles: Array<{ id: string; name: string; note?: string | null }> = [];
 mock.module("../../hooks/useExerciseProfiles", () => ({
   useExerciseProfiles: () => ({ data: profiles }),
   useCreateExerciseProfile: () => ({}),
@@ -64,9 +64,13 @@ mock.module("../../hooks/useExerciseProfiles", () => ({
 mock.module("../../hooks/useSideDefault", () => ({
   useSideDefault: (_id: string, fallback: string) => [fallback, () => {}],
 }));
+const saveNote = mock((_values: unknown, callbacks: { onSuccess: () => void }) =>
+  callbacks.onSuccess(),
+);
+const baseNotes = new Map<string, string>();
 mock.module("../../hooks/useExerciseNotes", () => ({
-  useExerciseNotes: () => ({}),
-  useSetExerciseNote: () => ({}),
+  useExerciseNotes: () => ({ data: baseNotes }),
+  useSetExerciseNote: () => ({ mutate: saveNote }),
 }));
 mock.module("../../hooks/useGymProfileSuggestion", () => ({
   useGymProfileSuggestion: () => ({
@@ -188,6 +192,8 @@ afterEach(async () => {
   warmupCount = 0;
   suggestionFor = (_setNumber, side) => (side === "L" ? LEFT_HISTORY : HISTORY);
   profiles = [];
+  baseNotes.clear();
+  saveNote.mockClear();
   const { setExerciseUnit } = await import("../../services/storage");
   setExerciseUnit("exercise", "kg-profile", null);
 });
@@ -276,6 +282,36 @@ describe("profile names", () => {
   }
   const texts = () =>
     renderer.root.findAllByType("Text" as never).map((t) => [t.props.children].flat().join(""));
+
+  test("switching profiles selects independent cues and save targets, including no profile", async () => {
+    baseNotes.set("press", "Base cue");
+    profiles = [
+      { id: "black", name: "Fraser", note: "Seat 4" },
+      { id: "blue", name: "Broadway", note: null },
+    ];
+    await renderProfiled("Press (Fraser)");
+    for (const [profileId, cue] of [
+      ["black", "Seat 4"],
+      ["blue", ""],
+      [undefined, "Base cue"],
+    ] as const) {
+      await act(() => setExerciseState({ ...exercise, profileId, exerciseName: "Press" }));
+      expect(texts()).toContain(cue || "Add a note");
+      const open = renderer.root.findByProps({
+        name: cue ? "document-text" : "document-text-outline",
+      }).parent!;
+      await act(() => open.props.onPress());
+      const field = renderer.root.findByProps({ maxLength: 1000 });
+      expect(field.props.value).toBe(cue);
+      await act(() => field.props.onChangeText("New cue"));
+      await act(() => renderer.root.findByProps({ children: "Save" }).parent!.props.onPress());
+      expect(saveNote.mock.calls.at(-1)?.[0]).toEqual({
+        exerciseId: "press",
+        profileId,
+        note: "New cue",
+      });
+    }
+  });
 
   test("heals a title that saved the picker hint, and the stored name with it", async () => {
     profiles = [{ id: "black", name: "Black machine broadway" }];

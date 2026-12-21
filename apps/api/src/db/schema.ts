@@ -156,6 +156,7 @@ export const exerciseProfiles = pgTable(
       .notNull()
       .references(() => exercises.id),
     name: varchar({ length: 255 }).notNull(),
+    note: text(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique().on(t.userId, t.exerciseId, t.name)],

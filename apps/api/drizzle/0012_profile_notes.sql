@@ -1,0 +1,1 @@
+ALTER TABLE "exercise_profiles" ADD COLUMN "note" text;

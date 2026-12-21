@@ -466,6 +466,29 @@ export const exerciseRoutes = new Elysia({ prefix: "/exercises" })
     },
   )
 
+  .put(
+    "/:exerciseId/profiles/:profileId/note",
+    async ({ userId, params, body, set }) => {
+      const [profile] = await db
+        .update(exerciseProfiles)
+        .set({ note: body.note.trim() || null })
+        .where(
+          and(
+            eq(exerciseProfiles.id, params.profileId),
+            eq(exerciseProfiles.exerciseId, params.exerciseId),
+            eq(exerciseProfiles.userId, userId),
+          ),
+        )
+        .returning();
+      if (!profile) {
+        set.status = 404;
+        return { error: "Profile not found" };
+      }
+      return profile;
+    },
+    { body: t.Object({ note: t.String({ maxLength: 1000 }) }) },
+  )
+
   // POST /:exerciseId/favourite — add to favourites
   .post("/:exerciseId/favourite", async ({ userId, params }) => {
     await sql`

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getProfiles, type StoredProfile } from "../services/storage";
 import { api, unwrap } from "../lib/api";
 
 export function useAllExerciseProfiles() {
@@ -22,7 +23,12 @@ export function useAllExerciseProfiles() {
 export function useExerciseProfiles(exerciseId: string) {
   return useQuery({
     queryKey: ["exerciseProfiles", exerciseId],
-    queryFn: async () => {
+    initialData: (): StoredProfile[] | undefined => {
+      const cached = getProfiles().filter((profile) => profile.exerciseId === exerciseId);
+      return cached.length ? cached : undefined;
+    },
+    initialDataUpdatedAt: 0,
+    queryFn: async (): Promise<StoredProfile[]> => {
       return unwrap(await api.api.v1.exercises({ exerciseId }).profiles.get());
     },
     enabled: !!exerciseId,

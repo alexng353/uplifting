@@ -85,6 +85,13 @@
       "when": 1797721646649,
       "tag": "0011_lifting_energy",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797875543928,
+      "tag": "0012_profile_notes",
+      "breakpoints": true
     }
   ]
 }

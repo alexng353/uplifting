@@ -185,6 +185,7 @@ export interface StoredPreviousSets {
 }
 
 export interface StoredProfile {
+  note?: string | null;
   id: string;
   exerciseId: string;
   name: string;

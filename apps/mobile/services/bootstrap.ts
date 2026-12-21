@@ -41,6 +41,7 @@ export async function fetchBootstrapData(): Promise<BootstrapData> {
     id: profile.id,
     exerciseId: profile.exercise_id ?? profile.exerciseId,
     name: profile.name,
+    note: profile.note ?? null,
   }));
 
   // Transform gym profile mappings to local format
