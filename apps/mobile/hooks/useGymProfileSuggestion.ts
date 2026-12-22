@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import {
   type GymProfileMapping,
   getCurrentGymId,
+  subscribeCurrentGym,
   getGymProfileMap,
   setGymProfileForExercise,
 } from "../services/storage";
@@ -10,16 +11,10 @@ import { useSetServerGymProfileMapping } from "./useServerGyms";
 
 export function useGymProfileSuggestion() {
   const { isAuthenticated } = useAuth();
-  const [currentGymId, setCurrentGymIdState] = useState<string | null>(() => getCurrentGymId());
+  const currentGymId = useSyncExternalStore(subscribeCurrentGym, getCurrentGymId);
   const [profileMap, setProfileMap] = useState<GymProfileMapping>(() => getGymProfileMap());
 
   const setServerMapping = useSetServerGymProfileMapping();
-
-  const refreshCurrentGymId = useCallback(() => {
-    const gymId = getCurrentGymId();
-    setCurrentGymIdState(gymId);
-    return gymId;
-  }, []);
 
   const getSuggestedProfile = useCallback(
     (exerciseId: string): string | null => {
@@ -60,6 +55,5 @@ export function useGymProfileSuggestion() {
     currentGymId,
     getSuggestedProfile,
     recordProfileUsage,
-    refreshCurrentGymId,
   };
 }

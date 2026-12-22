@@ -1,8 +1,12 @@
+import type { Coordinates } from "../lib/nearby-gym";
 import { useCallback, useEffect, useState } from "react";
 import {
   addGym as addGymStorage,
   deleteGym as deleteGymStorage,
   getGyms,
+  getCurrentGymId,
+  setCurrentGymId,
+  getGymSelectionSession,
   type StoredGym,
   setGyms as setGymsStorage,
   updateGym as updateGymStorage,
@@ -18,7 +22,7 @@ import {
 export function useGyms() {
   const { isAuthenticated } = useAuth();
   const [gyms, setGyms] = useState<StoredGym[]>(() => getGyms());
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading] = useState(false);
 
   const { data: serverGyms } = useServerGyms(isAuthenticated);
   const createServerGym = useCreateServerGym();
@@ -45,6 +49,7 @@ export function useGyms() {
       latitude?: number | null,
       longitude?: number | null,
     ): Promise<StoredGym> => {
+      const session = getGymSelectionSession();
       // Create locally first
       const newGym = addGymStorage(name, latitude, longitude);
       setGyms((prev) => [...prev, newGym]);
@@ -67,8 +72,16 @@ export function useGyms() {
               ? new Date(serverGym.createdAt).toISOString()
               : new Date().toISOString(),
           };
-          deleteGymStorage(newGym.id);
-          addGymStorage(updatedGym.name, updatedGym.latitude, updatedGym.longitude);
+          if (session === getGymSelectionSession()) {
+            // Keep the server's ID: location edits must update this exact gym.
+            const merged = getGyms().filter(
+              (gym) => gym.id !== newGym.id && gym.id !== updatedGym.id,
+            );
+            merged.push(updatedGym);
+            if (getCurrentGymId() === newGym.id) setCurrentGymId(updatedGym.id);
+            setGymsStorage(merged);
+            setGyms(merged);
+          }
           return updatedGym;
         } catch {
           // Keep local version if server fails
@@ -80,13 +93,13 @@ export function useGyms() {
   );
 
   const updateGym = useCallback(
-    async (id: string, name: string): Promise<void> => {
-      updateGymStorage(id, name);
-      setGyms((prev) => prev.map((g) => (g.id === id ? { ...g, name } : g)));
+    async (id: string, name: string, location?: Coordinates): Promise<void> => {
+      updateGymStorage(id, name, location);
+      setGyms((prev) => prev.map((g) => (g.id === id ? { ...g, name, ...location } : g)));
 
       if (isAuthenticated) {
         try {
-          await updateServerGym.mutateAsync({ gymId: id, name });
+          await updateServerGym.mutateAsync({ gymId: id, name, ...location });
         } catch {
           // Keep local version if server fails
         }

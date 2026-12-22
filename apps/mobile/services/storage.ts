@@ -1,3 +1,4 @@
+import type { Coordinates } from "../lib/nearby-gym";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import { z } from "zod";
@@ -52,6 +53,7 @@ export const STORAGE_KEYS = {
   WORKOUT_LAST_SLIDE: "workout_last_slide",
   GYMS: "gyms",
   CURRENT_GYM: "current_gym",
+  MANUAL_GYM_WORKOUT: "manual_gym_workout",
   GYM_PROFILE_MAP: "gym_profile_map",
   EXERCISE_SEQUENCES: "exercise_sequences",
   TODAY_REST_DAY: "today_rest_day",
@@ -280,6 +282,7 @@ export function getCurrentWorkout(): StoredWorkout | null {
 export function setCurrentWorkout(workout: StoredWorkout | null): void {
   if (workout === null) {
     deleteKey(STORAGE_KEYS.CURRENT_WORKOUT);
+    deleteKey(STORAGE_KEYS.MANUAL_GYM_WORKOUT);
   } else {
     setJSON(STORAGE_KEYS.CURRENT_WORKOUT, workout);
   }
@@ -468,6 +471,8 @@ export function setPendingWorkout(workout: StoredWorkout | null): void {
 
 export function clearAllData(): void {
   storage.clearAll();
+  gymSelectionSession = { manualRevision: 0, local: false };
+  for (const listener of currentGymListeners) listener();
 }
 
 // Helper to generate unique IDs
@@ -485,6 +490,11 @@ export function getGyms(): StoredGym[] {
 
 export function setGyms(gyms: StoredGym[]): void {
   setJSON(STORAGE_KEYS.GYMS, gyms);
+  const current = getCurrentGymId();
+  if (current && !gyms.some((gym) => gym.id === current)) {
+    deleteKey(STORAGE_KEYS.MANUAL_GYM_WORKOUT);
+    setCurrentGymId(null);
+  }
 }
 
 export function addGym(
@@ -505,11 +515,11 @@ export function addGym(
   return newGym;
 }
 
-export function updateGym(id: string, name: string): void {
+export function updateGym(id: string, name: string, location?: Coordinates): void {
   const gyms = getGyms();
   const index = gyms.findIndex((g) => g.id === id);
   if (index !== -1) {
-    gyms[index].name = name;
+    gyms[index] = { ...gyms[index], name, ...location };
     setGyms(gyms);
   }
 }
@@ -518,26 +528,53 @@ export function deleteGym(id: string): void {
   const gyms = getGyms();
   const filtered = gyms.filter((g) => g.id !== id);
   setGyms(filtered);
-
-  // Clear current gym if it was deleted
-  const currentGymId = getCurrentGymId();
-  if (currentGymId === id) {
-    setCurrentGymId(null);
-  }
 }
 
 // --- Current gym operations ---
+
+// Sign-out replaces the session so pending location requests cannot cross accounts.
+let gymSelectionSession = { manualRevision: 0, local: false };
+const currentGymListeners = new Set<() => void>();
+export function getGymSelectionSession() {
+  return gymSelectionSession;
+}
+export function gymPickedForCurrentWorkout(): boolean {
+  const selection = storage.getString(STORAGE_KEYS.MANUAL_GYM_WORKOUT);
+  return !!selection && selection === `${getCurrentWorkout()?.id}:${getLocalDateString()}`;
+}
+
+export function subscribeCurrentGym(listener: () => void): () => void {
+  currentGymListeners.add(listener);
+  return () => {
+    currentGymListeners.delete(listener);
+  };
+}
 
 export function getCurrentGymId(): string | null {
   return storage.getString(STORAGE_KEYS.CURRENT_GYM) ?? null;
 }
 
-export function setCurrentGymId(gymId: string | null): void {
+export function setCurrentGymId(
+  gymId: string | null,
+  source: "manual" | "automatic" | "server" | "storage" = "storage",
+): void {
+  // The server remembers the last manual choice. It can seed a fresh device,
+  // but must never overwrite a local match, including after a relaunch.
+  if (source === "server" && (gymSelectionSession.local || getCurrentGymId() != null)) return;
+  if (source === "manual") {
+    gymSelectionSession.manualRevision++;
+    const workout = getCurrentWorkout();
+    if (workout)
+      storage.set(STORAGE_KEYS.MANUAL_GYM_WORKOUT, `${workout.id}:${getLocalDateString()}`);
+  }
+  if (source !== "server") gymSelectionSession.local = true;
+  if (gymId === getCurrentGymId()) return;
   if (gymId === null) {
     deleteKey(STORAGE_KEYS.CURRENT_GYM);
   } else {
     storage.set(STORAGE_KEYS.CURRENT_GYM, gymId);
   }
+  for (const listener of currentGymListeners) listener();
 }
 
 // --- Gym profile mapping operations ---

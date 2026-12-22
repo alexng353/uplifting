@@ -14,7 +14,7 @@ import {
   Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useColorScheme } from "nativewind";
 
@@ -24,6 +24,7 @@ import { setHealthPrompted } from "../../../services/storage";
 import { useSettings } from "../../../hooks/useSettings";
 import { useMe } from "../../../hooks/useMe";
 import { useGyms } from "../../../hooks/useGyms";
+import { detectAndSetNearbyGym } from "../../../services/geolocation";
 import { useCurrentGym } from "../../../hooks/useCurrentGym";
 import { useAllExerciseProfiles } from "../../../hooks/useExerciseProfiles";
 import { useThemeColors } from "../../../hooks/useThemeColors";
@@ -209,7 +210,12 @@ export default function SettingsScreen() {
   const { settings, updateSettings } = useSettings();
   const { data: user, refetch: refetchUser } = useMe(isAuthenticated);
   const { gyms, addGym, updateGym, deleteGym } = useGyms();
-  const { currentGymId, setCurrentGymId, refreshCurrentGym } = useCurrentGym();
+  const { currentGymId, setCurrentGymId } = useCurrentGym();
+  useFocusEffect(
+    useCallback(() => {
+      if (isAuthenticated) void detectAndSetNearbyGym();
+    }, [isAuthenticated]),
+  );
   const { data: allProfiles } = useAllExerciseProfiles();
   const colors = useThemeColors();
   const { setColorScheme } = useColorScheme();
@@ -719,7 +725,7 @@ export default function SettingsScreen() {
         visible={showGymManager}
         onDismiss={() => {
           setShowGymManager(false);
-          refreshCurrentGym();
+          void detectAndSetNearbyGym();
         }}
         gyms={gyms}
         onAddGym={addGym}

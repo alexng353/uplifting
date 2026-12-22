@@ -94,7 +94,9 @@ export function useSettings() {
       saveSettings(newSettings);
 
       if (isAuthenticated && !("syncWatch" in updates)) {
-        updateSettingsMutation.mutate(newSettings);
+        // Only the gym picker writes current_gym_id. A settings snapshot may
+        // still contain yesterday's manual selection.
+        updateSettingsMutation.mutate({ ...newSettings, currentGymId: undefined });
       }
     },
     [settings, isAuthenticated, updateSettingsMutation],

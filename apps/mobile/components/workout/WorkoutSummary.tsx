@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { View, Text, TextInput, Pressable, ScrollView, Modal } from "react-native";
 import { useExerciseUnits } from "../../hooks/useExerciseUnits";
 import { convertWeight } from "../../lib/units";
@@ -12,6 +12,7 @@ import { speedUnitSetting } from "../../lib/timed";
 import {
   getPreviousSets,
   getCurrentGymId,
+  subscribeCurrentGym,
   getGyms,
   type StoredWorkout,
 } from "../../services/storage";
@@ -35,7 +36,10 @@ export default function WorkoutSummary({
   const { getUnit } = useExerciseUnits(unit);
   const suggestedTitle = useWorkoutTitleSuggestion();
   const [name, setName] = useState(workout.name ?? "");
-  const [gymLocation, setGymLocation] = useState(workout.gymLocation ?? "");
+  const gymId = useSyncExternalStore(subscribeCurrentGym, getCurrentGymId);
+  const [gymDraft, setGymLocation] = useState<string>();
+  const gymLocation =
+    gymDraft ?? workout.gymLocation ?? getGyms().find((g) => g.id === gymId)?.name ?? "";
   const [userHasEdited, setUserHasEdited] = useState(false);
 
   // Pre-fill with suggested title once loaded (if user hasn't typed yet)
@@ -44,16 +48,6 @@ export default function WorkoutSummary({
       setName(suggestedTitle);
     }
   }, [suggestedTitle, userHasEdited, name]);
-
-  // Auto-fill gym location from detected nearby gym on mount
-  useEffect(() => {
-    if (workout.gymLocation) return;
-    const gymId = getCurrentGymId();
-    if (!gymId) return;
-    const gyms = getGyms();
-    const gym = gyms.find((g) => g.id === gymId);
-    if (gym) setGymLocation(gym.name);
-  }, [workout.gymLocation]);
 
   const handleSave = useCallback(() => {
     onSave(name || undefined, gymLocation || undefined);

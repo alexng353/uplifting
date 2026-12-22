@@ -1,80 +1,26 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import {
   getCurrentGymId,
-  getGyms,
-  type StoredGym,
-  setCurrentGymId as setCurrentGymIdStorage,
+  subscribeCurrentGym,
+  setCurrentGymId as saveGym,
 } from "../services/storage";
 import { useAuth } from "./useAuth";
 import { useServerSettings, useUpdateSettings } from "./useServerSettings";
 
 export function useCurrentGym() {
   const { isAuthenticated } = useAuth();
-  const [currentGymId, setCurrentGymIdState] = useState<string | null>(() => getCurrentGymId());
-  const [currentGym, setCurrentGym] = useState<StoredGym | null>(() => {
-    const gymId = getCurrentGymId();
-    if (!gymId) return null;
-    const gyms = getGyms();
-    return gyms.find((g) => g.id === gymId) ?? null;
-  });
-  const [isLoading] = useState(false);
-
+  const currentGymId = useSyncExternalStore(subscribeCurrentGym, getCurrentGymId);
   const { data: serverSettings } = useServerSettings(isAuthenticated);
-  const updateSettingsMutation = useUpdateSettings();
+  const updateSettings = useUpdateSettings();
 
-  // Sync with server settings when authenticated
   useEffect(() => {
-    if (!serverSettings) return;
-    const serverGymId = serverSettings.currentGymId ?? null;
-    setCurrentGymIdState(serverGymId);
-    setCurrentGymIdStorage(serverGymId);
-    if (serverGymId) {
-      const gyms = getGyms();
-      const gym = gyms.find((g) => g.id === serverGymId) ?? null;
-      setCurrentGym(gym);
-    } else {
-      setCurrentGym(null);
-    }
+    if (serverSettings) saveGym(serverSettings.currentGymId ?? null, "server");
   }, [serverSettings]);
 
-  const setCurrentGymId = useCallback(
-    async (gymId: string | null): Promise<void> => {
-      setCurrentGymIdStorage(gymId);
-      setCurrentGymIdState(gymId);
-      if (gymId) {
-        const gyms = getGyms();
-        const gym = gyms.find((g) => g.id === gymId) ?? null;
-        setCurrentGym(gym);
-      } else {
-        setCurrentGym(null);
-      }
+  function setCurrentGymId(gymId: string | null) {
+    saveGym(gymId, "manual");
+    if (isAuthenticated && gymId) updateSettings.mutate({ currentGymId: gymId });
+  }
 
-      if (isAuthenticated) {
-        updateSettingsMutation.mutate({
-          currentGymId: gymId,
-        });
-      }
-    },
-    [isAuthenticated, updateSettingsMutation],
-  );
-
-  const refreshCurrentGym = useCallback(() => {
-    const gyms = getGyms();
-    if (currentGymId) {
-      const gym = gyms.find((g) => g.id === currentGymId) ?? null;
-      setCurrentGym(gym);
-      if (!gym) {
-        setCurrentGymIdState(null);
-        setCurrentGymIdStorage(null);
-      }
-    }
-  }, [currentGymId]);
-
-  return {
-    currentGymId,
-    currentGym,
-    setCurrentGymId,
-    refreshCurrentGym,
-    isLoading,
-  };
+  return { currentGymId, setCurrentGymId };
 }
