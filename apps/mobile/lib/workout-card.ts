@@ -3,6 +3,13 @@ import { formatTimedSet, timedFromServer, type SpeedUnit } from "./timed";
 import { convertWeight } from "./units";
 import type { StoredSet } from "../services/storage";
 
+export function workoutElapsed(start?: string | Date | null, end?: string | Date | null): string {
+  if (!start || !end) return "";
+  const seconds = Math.floor((new Date(end).getTime() - new Date(start).getTime()) / 1000);
+  if (!Number.isFinite(seconds) || seconds < 0) return "";
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 export interface WorkoutCard {
   title: string;
   date: string;

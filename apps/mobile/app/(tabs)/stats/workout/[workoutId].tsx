@@ -20,6 +20,7 @@ import { api, unwrap } from "../../../../lib/api";
 import { useExerciseUnits } from "../../../../hooks/useExerciseUnits";
 import { convertWeight } from "../../../../services/storage";
 import {
+  workoutElapsed,
   workoutLine,
   setCountLabel,
   workoutStats,
@@ -134,6 +135,7 @@ export default function WorkoutDetailScreen() {
 
   const startTime = workout.startTime;
   const endTime = workout.endTime;
+  const elapsed = workoutElapsed(startTime, endTime);
   const card: WorkoutCard = {
     title: workout.name || "Workout",
     date: formatDate(startTime),
@@ -208,7 +210,10 @@ export default function WorkoutDetailScreen() {
         {/* Date & time */}
         <View className="mx-4 mb-3">
           <Text className="text-base text-zinc-600 dark:text-zinc-300">{card.date}</Text>
-          <Text className="text-sm text-zinc-400 dark:text-zinc-500">{card.time}</Text>
+          <Text className="text-sm text-zinc-400 dark:text-zinc-500">
+            {card.time}
+            {elapsed ? ` (${elapsed})` : ""}
+          </Text>
           {workout.gymLocation ? (
             <Text className="mt-0.5 text-sm text-zinc-400 dark:text-zinc-500">
               {workout.gymLocation}

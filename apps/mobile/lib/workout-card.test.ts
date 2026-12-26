@@ -4,6 +4,7 @@ import {
   compactSets,
   fitFont,
   setCountLabel,
+  workoutElapsed,
   workoutLine,
   workoutStats,
 } from "./workout-card";
@@ -71,4 +72,20 @@ test("a long title scales to fit with a legible floor before ellipsis", () => {
   expect(fitFont(40, 300, 680)).toBe(40);
   expect(fitFont(40, 800, 680)).toBe(34);
   expect(fitFont(40, 4000, 680)).toBe(30);
+});
+
+test("elapsed workout time keeps total minutes over an hour", () => {
+  expect(workoutElapsed("2026-12-26T12:53:05-07:00", "2026-12-26T14:11:50-07:00")).toBe("78:45");
+});
+
+test("short workouts use whole seconds and pad the seconds field", () => {
+  expect(workoutElapsed(new Date(900), new Date(6800))).toBe("0:05");
+});
+
+test("missing, invalid or reversed workout times omit elapsed time", () => {
+  const now = new Date();
+  expect(workoutElapsed(null, now)).toBe("");
+  expect(workoutElapsed(now)).toBe("");
+  expect(workoutElapsed(now, "invalid")).toBe("");
+  expect(workoutElapsed(now, new Date(0))).toBe("");
 });
