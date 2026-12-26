@@ -6,6 +6,7 @@ mock.module("expo-crypto", () => ({ randomUUID: () => crypto.randomUUID() }));
 const { detectNearbyGym } = await import("./gym-selection");
 const {
   clearAllData,
+  getGymSelectionSession,
   setGyms,
   setCurrentGymId,
   getCurrentGymId,
@@ -127,4 +128,15 @@ test("an unused None choice expires the next day", async () => {
   setSystemTime(new Date(2026, 11, 22, 10));
   await detectNearbyGym(async () => golds);
   expect(getCurrentGymId()).toBe(golds.id);
+});
+
+test("relaunch with a persisted None choice prevents server seeding before and after Start", () => {
+  setCurrentGymId(null, "nextWorkout");
+  // A cold launch restores storage but starts a fresh in-memory selection session.
+  getGymSelectionSession().local = false;
+  setCurrentGymId(fraser.id, "server");
+  expect(getCurrentGymId()).toBeNull();
+  start("first");
+  setCurrentGymId(fraser.id, "server");
+  expect(getCurrentGymId()).toBeNull();
 });

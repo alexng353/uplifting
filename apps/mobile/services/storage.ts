@@ -566,7 +566,11 @@ export function setCurrentGymId(
 ): void {
   // The server remembers the last manual choice. It can seed a fresh device,
   // but must never overwrite a local match, including after a relaunch.
-  if (source === "server" && (gymSelectionSession.local || getCurrentGymId() != null)) return;
+  if (
+    source === "server" &&
+    (gymSelectionSession.local || getCurrentGymId() != null || gymPickedForCurrentWorkout())
+  )
+    return;
   if (source === "manual" || source === "nextWorkout") {
     gymSelectionSession.manualRevision++;
     const workout = getCurrentWorkout();
