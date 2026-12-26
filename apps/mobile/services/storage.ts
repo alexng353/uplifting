@@ -284,6 +284,10 @@ export function setCurrentWorkout(workout: StoredWorkout | null): void {
     deleteKey(STORAGE_KEYS.CURRENT_WORKOUT);
     deleteKey(STORAGE_KEYS.MANUAL_GYM_WORKOUT);
   } else {
+    const today = getLocalDateString();
+    if (storage.getString(STORAGE_KEYS.MANUAL_GYM_WORKOUT) === `next:${today}`) {
+      storage.set(STORAGE_KEYS.MANUAL_GYM_WORKOUT, `${workout.id}:${today}`);
+    }
     setJSON(STORAGE_KEYS.CURRENT_WORKOUT, workout);
   }
 }
@@ -540,7 +544,9 @@ export function getGymSelectionSession() {
 }
 export function gymPickedForCurrentWorkout(): boolean {
   const selection = storage.getString(STORAGE_KEYS.MANUAL_GYM_WORKOUT);
-  return !!selection && selection === `${getCurrentWorkout()?.id}:${getLocalDateString()}`;
+  return (
+    !!selection && selection === `${getCurrentWorkout()?.id ?? "next"}:${getLocalDateString()}`
+  );
 }
 
 export function subscribeCurrentGym(listener: () => void): () => void {
@@ -556,16 +562,22 @@ export function getCurrentGymId(): string | null {
 
 export function setCurrentGymId(
   gymId: string | null,
-  source: "manual" | "automatic" | "server" | "storage" = "storage",
+  source: "nextWorkout" | "manual" | "automatic" | "server" | "storage" = "storage",
 ): void {
   // The server remembers the last manual choice. It can seed a fresh device,
   // but must never overwrite a local match, including after a relaunch.
   if (source === "server" && (gymSelectionSession.local || getCurrentGymId() != null)) return;
-  if (source === "manual") {
+  if (source === "manual" || source === "nextWorkout") {
     gymSelectionSession.manualRevision++;
     const workout = getCurrentWorkout();
-    if (workout)
-      storage.set(STORAGE_KEYS.MANUAL_GYM_WORKOUT, `${workout.id}:${getLocalDateString()}`);
+    if (workout || source === "nextWorkout") {
+      storage.set(
+        STORAGE_KEYS.MANUAL_GYM_WORKOUT,
+        `${workout?.id ?? "next"}:${getLocalDateString()}`,
+      );
+    } else {
+      deleteKey(STORAGE_KEYS.MANUAL_GYM_WORKOUT);
+    }
   }
   if (source !== "server") gymSelectionSession.local = true;
   if (gymId === getCurrentGymId()) return;

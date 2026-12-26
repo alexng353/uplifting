@@ -21,6 +21,7 @@ import { api } from "../../lib/api";
 import ExerciseSlide from "../../components/workout/ExerciseSlide";
 import AddExerciseSlide from "../../components/workout/AddExerciseSlide";
 import SetFieldNavigator from "../../components/workout/SetFieldNavigator";
+import WorkoutGymPicker from "../../components/workout/WorkoutGymPicker";
 import WorkoutSummary from "../../components/workout/WorkoutSummary";
 import ReorderModal from "../../components/workout/ReorderModal";
 import { setActiveSlide as shareActiveSlide, slideAfterRemoval } from "../../lib/active-slide";
@@ -286,6 +287,7 @@ export default function WorkoutScreen() {
           <Text className="mb-6 text-center text-base text-zinc-500 dark:text-zinc-400">
             Start a new workout session to begin logging your exercises.
           </Text>
+          <WorkoutGymPicker />
           {/* Day type: defaults to the next in rotation; "Any" keeps all-history suggestions. */}
           <View testID="day-picker" className="mb-4 w-full flex-row flex-wrap justify-center gap-2">
             {[...days, null].map((d) => {

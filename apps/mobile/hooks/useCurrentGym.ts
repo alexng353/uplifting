@@ -7,7 +7,7 @@ import {
 import { useAuth } from "./useAuth";
 import { useServerSettings, useUpdateSettings } from "./useServerSettings";
 
-export function useCurrentGym() {
+export function useCurrentGym(source: "manual" | "nextWorkout" = "manual") {
   const { isAuthenticated } = useAuth();
   const currentGymId = useSyncExternalStore(subscribeCurrentGym, getCurrentGymId);
   const { data: serverSettings } = useServerSettings(isAuthenticated);
@@ -18,7 +18,7 @@ export function useCurrentGym() {
   }, [serverSettings]);
 
   function setCurrentGymId(gymId: string | null) {
-    saveGym(gymId, "manual");
+    saveGym(gymId, source);
     if (isAuthenticated && gymId) updateSettings.mutate({ currentGymId: gymId });
   }
 

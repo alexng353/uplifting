@@ -103,3 +103,28 @@ test("removing a gym clears its manual hold and the next fix selects a saved gym
   await detectNearbyGym(async () => golds);
   expect(getCurrentGymId()).toBe(golds.id);
 });
+
+test("Workout picker beats focus, Start and foreground detection for one workout", async () => {
+  const pending = detectNearbyGym(async () => golds);
+  setCurrentGymId(fraser.id, "nextWorkout");
+  await pending;
+  await detectNearbyGym(async () => golds);
+  expect(getCurrentGymId()).toBe(fraser.id);
+  start("first");
+  await detectNearbyGym(async () => golds);
+  expect(getCurrentGymId()).toBe(fraser.id);
+  setCurrentWorkout(null);
+  start("second");
+  await detectNearbyGym(async () => golds);
+  expect(getCurrentGymId()).toBe(golds.id);
+});
+
+test("an unused None choice expires the next day", async () => {
+  setSystemTime(new Date(2026, 11, 21, 10));
+  setCurrentGymId(null, "nextWorkout");
+  await detectNearbyGym(async () => golds);
+  expect(getCurrentGymId()).toBeNull();
+  setSystemTime(new Date(2026, 11, 22, 10));
+  await detectNearbyGym(async () => golds);
+  expect(getCurrentGymId()).toBe(golds.id);
+});
